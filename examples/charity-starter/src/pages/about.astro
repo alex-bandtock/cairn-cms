@@ -1,0 +1,244 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  formatFileSize,
+  formatUkDate,
+  getRequestContext,
+  isHydratedAsset,
+  renderRichText,
+  resolveFileUrl,
+  resolveImageUrl,
+  safeQuery,
+} from '../lib/cairn';
+import { getLabels } from '../lib/i18n';
+import type {
+  OrgProfileFields,
+  PolicyDocumentFields,
+  TeamMemberFields,
+} from '../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+
+const [orgRes, teamRes, policiesRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<TeamMemberFields>('team_member', {
+            locale: ctx.locale,
+            include: 1,
+            order: 'fields.displayOrder',
+            limit: 50,
+          }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<PolicyDocumentFields>('policy_document', {
+            locale: ctx.locale,
+            include: 1,
+            order: '-fields.effectiveDate',
+            limit: 50,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const apiError = orgRes.error ?? teamRes.error ?? policiesRes.error;
+const org = orgRes.data;
+const team = teamRes.data?.items ?? [];
+const policies = policiesRes.data?.items ?? [];
+
+const aboutHtml = renderRichText(org?.fields.about, ctx, 1);
+const safeguardingHtml = renderRichText(org?.fields.safeguardingPolicySummary, ctx, 1);
+const charityNumber = org?.fields.charityNumber ?? 'SC049812';
+const oscrUrl = `https://www.oscr.org.uk/about-charities/search-the-register/charity-details?number=${encodeURIComponent(charityNumber)}`;
+---
+
+<BaseLayout
+  title={t.navAbout}
+  ctx={ctx}
+  org={org}
+  apiError={apiError}
+  currentPath="/about"
+>
+  <section class="page-section" aria-labelledby="about-heading">
+    <div class="page-intro">
+      <h1 id="about-heading">{t.sectionAboutUs}</h1>
+      {org?.fields.tagline && <p>{org.fields.tagline}</p>}
+    </div>
+
+    {aboutHtml && <div class="prose" set:html={aboutHtml} />}
+
+    <div class="meta-panel">
+      <dl class="meta-dl">
+        <div>
+          <dt>{t.labelCharityRegNo}</dt>
+          <dd>
+            <span class="charity-reg-code">{charityNumber}</span> —{' '}
+            <a href={oscrUrl} target="_blank" rel="noopener noreferrer">
+              {t.labelVerifyOscr}
+            </a>
+          </dd>
+        </div>
+        {org?.fields.safeguardingLeadName && (
+          <div>
+            <dt>{t.labelSafeguardingLead}</dt>
+            <dd>{org.fields.safeguardingLeadName}</dd>
+          </div>
+        )}
+        {org?.fields.safeguardingContactEmail && (
+          <div>
+            <dt>{t.labelSafeguardingEmail}</dt>
+            <dd>
+              <a href={`mailto:${org.fields.safeguardingContactEmail}`}>
+                {org.fields.safeguardingContactEmail}
+              </a>
+            </dd>
+          </div>
+        )}
+      </dl>
+    </div>
+
+    {safeguardingHtml && (
+      <aside class="callout" aria-labelledby="safeguarding-heading">
+        <h2 id="safeguarding-heading">{t.sectionSafeguarding}</h2>
+        <div class="prose" set:html={safeguardingHtml} />
+      </aside>
+    )}
+  </section>
+
+  <section id="team" class="page-section" aria-labelledby="team-heading">
+    <div class="section-header">
+      <h2 id="team-heading">{t.sectionTeam}</h2>
+    </div>
+
+    {
+      team.length === 0 ? (
+        <p class="card-meta">{t.emptyTeam}</p>
+      ) : (
+        <div class="card-grid">
+          {team.map((member) => {
+            const photo = isHydratedAsset(member.fields.photo) ? member.fields.photo : null;
+            const bioHtml = renderRichText(member.fields.bio, ctx, 2);
+            return (
+              <article class="card">
+                {photo && (
+                  <img
+                    class="team-photo"
+                    src={resolveImageUrl(photo, ctx, {
+                      width: 400,
+                      height: 400,
+                      fit: 'cover',
+                      format: 'webp',
+                      quality: 80,
+                    })}
+                    alt={photo.altText}
+                    width="400"
+                    height="400"
+                    loading="lazy"
+                    decoding="async"
+                  />
+                )}
+                <div class="card-body">
+                  <div class="badge-row">
+                    <span class="badge badge-heather">
+                      {t.teamGroups[member.fields.group] ?? member.fields.group}
+                    </span>
+                  </div>
+                  <h3>{member.fields.fullName}</h3>
+                  <p class="card-meta">{member.fields.roleTitle}</p>
+                  {bioHtml && <div class="prose" set:html={bioHtml} />}
+                  {member.fields.email && (
+                    <p class="card-footer-link" style="margin-block-end: 0;">
+                      <a href={`mailto:${member.fields.email}`}>{member.fields.email}</a>
+                    </p>
+                  )}
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )
+    }
+  </section>
+
+  <section id="policies" class="page-section" aria-labelledby="policies-heading">
+    <div class="section-header">
+      <h2 id="policies-heading">{t.sectionPolicies}</h2>
+    </div>
+
+    {
+      policies.length === 0 ? (
+        <p class="card-meta">{t.emptyPolicies}</p>
+      ) : (
+        <div class="table-wrapper" tabindex="0" role="region" aria-labelledby="policies-heading">
+          <table class="policies-table">
+            <caption>{t.tableCaptionPolicies}</caption>
+            <thead>
+              <tr>
+                <th scope="col">{t.colDocument}</th>
+                <th scope="col">{t.colType}</th>
+                <th scope="col">{t.colYear}</th>
+                <th scope="col">{t.colEffective}</th>
+                <th scope="col">{t.colReview}</th>
+                <th scope="col">{t.colDownload}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {policies.map((doc) => {
+                const fileAsset = isHydratedAsset(doc.fields.documentFile)
+                  ? doc.fields.documentFile
+                  : null;
+                // Raw URL ONLY — never attach ?w= / ?fm= transforms to application/pdf
+                const pdfUrl = fileAsset ? resolveFileUrl(fileAsset, ctx) : null;
+                return (
+                  <tr>
+                    <th scope="row">
+                      {doc.fields.title}
+                      {doc.fields.summary && (
+                        <span class="policy-summary">{doc.fields.summary}</span>
+                      )}
+                    </th>
+                    <td data-label={t.colType}>
+                      {t.documentTypes[doc.fields.documentType] ?? doc.fields.documentType}
+                    </td>
+                    <td data-label={t.colYear}>{doc.fields.financialYear ?? '—'}</td>
+                    <td data-label={t.colEffective}>
+                      {doc.fields.effectiveDate
+                        ? formatUkDate(doc.fields.effectiveDate, ctx.locale)
+                        : '—'}
+                    </td>
+                    <td data-label={t.colReview}>
+                      {doc.fields.reviewDate
+                        ? formatUkDate(doc.fields.reviewDate, ctx.locale)
+                        : '—'}
+                    </td>
+                    <td data-label={t.colDownload}>
+                      {pdfUrl ? (
+                        <a href={pdfUrl} target="_blank" rel="noopener noreferrer">
+                          {t.ctaDownloadPdf} ({formatFileSize(fileAsset?.sys.sizeBytes ?? 0)})
+                        </a>
+                      ) : (
+                        '—'
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

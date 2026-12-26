@@ -1,0 +1,146 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  formatGbp,
+  formatUkDate,
+  getRequestContext,
+  isHydratedAsset,
+  isSafeExternalUrl,
+  renderRichText,
+  resolveImageUrl,
+  safeQuery,
+} from '../lib/cairn';
+import { getLabels } from '../lib/i18n';
+import type { FundraisingAppealFields, OrgProfileFields } from '../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+
+const [orgRes, appealsRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<FundraisingAppealFields>('fundraising_appeal', {
+            locale: ctx.locale,
+            include: 1,
+            order: '-publishedAt',
+            limit: 20,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const apiError = orgRes.error ?? appealsRes.error;
+const appeals = [...(appealsRes.data?.items ?? [])].sort(
+  (a, b) => Number(Boolean(b.fields.isUrgent)) - Number(Boolean(a.fields.isUrgent)),
+);
+---
+
+<BaseLayout
+  title={t.navAppeals}
+  ctx={ctx}
+  org={orgRes.data}
+  apiError={apiError}
+  currentPath="/appeals"
+>
+  <div class="page-intro">
+    <h1>{t.navAppeals}</h1>
+  </div>
+
+  {
+    appeals.length === 0 ? (
+      <p class="card-meta">{t.emptyAppeals}</p>
+    ) : (
+      <div class="card-grid-2">
+        {appeals.map((appeal, idx) => {
+          const img = isHydratedAsset(appeal.fields.heroImage) ? appeal.fields.heroImage : null;
+          const target = Math.max(1, appeal.fields.targetAmountGbp);
+          const raised = Math.max(0, appeal.fields.raisedAmountGbp ?? 0);
+          const pct = Math.min(100, Math.round((raised / target) * 100));
+          const storyHtml = renderRichText(appeal.fields.story, ctx, 2);
+
+          return (
+            <article class="card">
+              {img && (
+                <div class="card-media">
+                  <img
+                    src={resolveImageUrl(img, ctx, { width: 800, format: 'webp', quality: 82 })}
+                    alt={img.altText}
+                    width={img.sys.width ?? 800}
+                    height={img.sys.height ?? 533}
+                    fetchpriority={idx === 0 ? 'high' : undefined}
+                    loading={idx === 0 ? undefined : 'lazy'}
+                    decoding="async"
+                  />
+                </div>
+              )}
+              <div class="card-body">
+                <div class="badge-row">
+                  {appeal.fields.isUrgent && (
+                    <span class="badge badge-warning">{t.urgentBadge}</span>
+                  )}
+                  {appeal.fields.giftAidEligible && (
+                    <span class="badge badge-moss">{t.giftAidBadge}</span>
+                  )}
+                  {appeal.sys.status === 'draft' && (
+                    <span class="badge badge-draft">{t.draftBadge}</span>
+                  )}
+                </div>
+
+                <h2>{appeal.fields.title}</h2>
+                <p class="card-text">{appeal.fields.summary}</p>
+
+                <div class="progress-block">
+                  <div class="progress-stats">
+                    <span class="progress-raised">
+                      {formatGbp(raised)} {t.labelRaisedOf} {formatGbp(target)}
+                    </span>
+                    <span class="progress-pct">{pct}%</span>
+                  </div>
+                  <progress
+                    value={raised}
+                    max={target}
+                    aria-label={`${appeal.fields.title}: ${formatGbp(raised)} ${t.labelRaisedOf} ${formatGbp(target)} (${pct}%)`}
+                  >
+                    {pct}%
+                  </progress>
+                  {appeal.fields.closingDate && (
+                    <p class="card-meta" style="margin-block-start: 0.5rem;">
+                      {t.labelClosingDate}:{' '}
+                      <time datetime={appeal.fields.closingDate}>
+                        {formatUkDate(appeal.fields.closingDate, ctx.locale)}
+                      </time>
+                    </p>
+                  )}
+                </div>
+
+                {storyHtml && <div class="prose" set:html={storyHtml} />}
+
+                {isSafeExternalUrl(appeal.fields.donateUrl) && (
+                  <div class="button-row" style="margin-block-start: 1.25rem;">
+                    <a
+                      class="btn btn-primary"
+                      href={appeal.fields.donateUrl!}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t.ctaDonateNow}
+                    </a>
+                  </div>
+                )}
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    )
+  }
+</BaseLayout>

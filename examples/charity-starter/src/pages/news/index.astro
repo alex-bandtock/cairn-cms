@@ -1,0 +1,116 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  buildPageUrl,
+  formatUkDate,
+  getRequestContext,
+  isHydratedAsset,
+  isHydratedEntry,
+  resolveImageUrl,
+  safeQuery,
+} from '../../lib/cairn';
+import { getLabels } from '../../lib/i18n';
+import type { NewsStoryFields, OrgProfileFields } from '../../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+
+const [orgRes, storiesRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<NewsStoryFields>('news_story', {
+            locale: ctx.locale,
+            include: 2,
+            order: '-fields.publishDate',
+            limit: 20,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const stories = storiesRes.data?.items ?? [];
+const apiError = orgRes.error ?? storiesRes.error;
+---
+
+<BaseLayout
+  title={t.navNews}
+  ctx={ctx}
+  org={orgRes.data}
+  apiError={apiError}
+  currentPath="/news"
+>
+  <div class="page-intro">
+    <h1>{t.sectionLatestNews}</h1>
+  </div>
+
+  {
+    stories.length === 0 ? (
+      <p class="card-meta">{t.emptyNews}</p>
+    ) : (
+      <div class="card-grid">
+        {stories.map((story, idx) => {
+          const img = isHydratedAsset(story.fields.featuredImage)
+            ? story.fields.featuredImage
+            : null;
+          const author = isHydratedEntry(story.fields.author)
+            ? story.fields.author
+            : null;
+          return (
+            <article class="card">
+              {img && (
+                <div class="card-media">
+                  <img
+                    src={resolveImageUrl(img, ctx, { width: 640, format: 'webp', quality: 80 })}
+                    alt={img.altText}
+                    width={img.sys.width ?? 640}
+                    height={img.sys.height ?? 427}
+                    fetchpriority={idx === 0 ? 'high' : undefined}
+                    loading={idx === 0 ? undefined : 'lazy'}
+                    decoding="async"
+                  />
+                </div>
+              )}
+              <div class="card-body">
+                <div class="badge-row">
+                  {story.fields.category && (
+                    <span class="badge badge-heather">
+                      {t.categories[story.fields.category] ?? story.fields.category}
+                    </span>
+                  )}
+                  {story.fields.featured && <span class="badge badge-moss">{t.featuredBadge}</span>}
+                  {story.sys.status === 'draft' && (
+                    <span class="badge badge-draft">{t.draftBadge}</span>
+                  )}
+                </div>
+                <h2>
+                  <a href={buildPageUrl(`/news/${story.fields.slug}`, ctx)}>
+                    {story.fields.title}
+                  </a>
+                </h2>
+                <p class="card-meta">
+                  <time datetime={story.fields.publishDate}>
+                    {formatUkDate(story.fields.publishDate, ctx.locale)}
+                  </time>
+                  {author && ` · ${author.fields.fullName}`}
+                </p>
+                {story.fields.excerpt && <p class="card-text">{story.fields.excerpt}</p>}
+                <a class="card-footer-link" href={buildPageUrl(`/news/${story.fields.slug}`, ctx)}>
+                  {t.ctaReadStory} →
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    )
+  }
+</BaseLayout>

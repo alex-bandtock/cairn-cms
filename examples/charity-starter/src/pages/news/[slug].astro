@@ -1,0 +1,149 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  buildPageUrl,
+  formatUkDate,
+  getRequestContext,
+  isHydratedAsset,
+  isHydratedEntry,
+  renderRichText,
+  resolveImageUrl,
+  safeQuery,
+} from '../../lib/cairn';
+import { getLabels } from '../../lib/i18n';
+import type { NewsStoryFields, OrgProfileFields, TeamMemberFields } from '../../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+const slug = Astro.params.slug ?? '';
+
+const [orgRes, storyRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntryBySlug<NewsStoryFields>('news_story', slug, {
+            locale: ctx.locale,
+            include: 2,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const apiError = orgRes.error ?? storyRes.error;
+const story = storyRes.data;
+
+if (!story && !apiError && !ctx.configError) {
+  Astro.response.status = 404;
+}
+
+const heroImg = story && isHydratedAsset(story.fields.featuredImage) ? story.fields.featuredImage : null;
+const author = story && isHydratedEntry<TeamMemberFields>(story.fields.author) ? story.fields.author : null;
+const authorPhoto = author && isHydratedAsset(author.fields.photo) ? author.fields.photo : null;
+const bodyHtml = story ? renderRichText(story.fields.body, ctx, 1) : '';
+---
+
+<BaseLayout
+  title={story ? story.fields.title : t.notFoundHeading}
+  description={story?.fields.excerpt ?? undefined}
+  ctx={ctx}
+  org={orgRes.data}
+  apiError={apiError}
+  currentPath={`/news/${slug}`}
+>
+  <article class="article-shell">
+    <a class="back-link" href={buildPageUrl('/news', ctx)}>
+      {t.backToNews}
+    </a>
+
+    {
+      !story ? (
+        <section>
+          <h1>{t.notFoundHeading}</h1>
+          <p>{t.notFoundStoryBody}</p>
+        </section>
+      ) : (
+        <>
+          <div class="badge-row">
+            {story.fields.category && (
+              <span class="badge badge-heather">
+                {t.categories[story.fields.category] ?? story.fields.category}
+              </span>
+            )}
+            {story.fields.featured && <span class="badge badge-moss">{t.featuredBadge}</span>}
+            {story.sys.status === 'draft' && <span class="badge badge-draft">{t.draftBadge}</span>}
+            {ctx.preview && (
+              <span class="badge badge-warning">
+                {t.previewVersionLabel}
+                {story.sys.version}
+              </span>
+            )}
+          </div>
+
+          <h1>{story.fields.title}</h1>
+          <p class="card-meta">
+            <time datetime={story.fields.publishDate}>
+              {formatUkDate(story.fields.publishDate, ctx.locale)}
+            </time>
+            {author && ` · ${author.fields.fullName}`}
+          </p>
+
+          {story.fields.excerpt && <p class="hero-lead">{story.fields.excerpt}</p>}
+
+          {heroImg && (
+            <figure class="article-hero">
+              <img
+                src={resolveImageUrl(heroImg, ctx, { width: 1200, format: 'webp', quality: 82 })}
+                alt={heroImg.altText}
+                width={heroImg.sys.width ?? 1200}
+                height={heroImg.sys.height ?? 800}
+                fetchpriority="high"
+                decoding="async"
+              />
+            </figure>
+          )}
+
+          <div class="prose" set:html={bodyHtml} />
+
+          {author && (
+            <aside class="author-card" aria-label={t.labelWrittenBy}>
+              {authorPhoto && (
+                <img
+                  class="author-avatar"
+                  src={resolveImageUrl(authorPhoto, ctx, {
+                    width: 160,
+                    height: 160,
+                    fit: 'cover',
+                    format: 'webp',
+                    quality: 80,
+                  })}
+                  alt={authorPhoto.altText}
+                  width="72"
+                  height="72"
+                  loading="lazy"
+                  decoding="async"
+                />
+              )}
+              <div>
+                <p class="card-meta" style="margin-block-end: 0.2rem;">
+                  {t.labelWrittenBy}
+                </p>
+                <p style="margin: 0; font-weight: 700;">{author.fields.fullName}</p>
+                <p class="card-meta" style="margin: 0;">
+                  {author.fields.roleTitle}
+                </p>
+              </div>
+            </aside>
+          )}
+        </>
+      )
+    }
+  </article>
+</BaseLayout>

@@ -1,0 +1,160 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  buildPageUrl,
+  formatTimeOnly,
+  formatUkDateTime,
+  getRequestContext,
+  isHydratedAsset,
+  isSafeExternalUrl,
+  renderRichText,
+  resolveImageUrl,
+  safeQuery,
+} from '../../lib/cairn';
+import { getLabels } from '../../lib/i18n';
+import type { EventFields, OrgProfileFields } from '../../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+const slug = Astro.params.slug ?? '';
+
+const [orgRes, eventRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntryBySlug<EventFields>('event', slug, {
+            locale: ctx.locale,
+            include: 1,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const apiError = orgRes.error ?? eventRes.error;
+const ev = eventRes.data;
+
+if (!ev && !apiError && !ctx.configError) {
+  Astro.response.status = 404;
+}
+
+const heroImg = ev && isHydratedAsset(ev.fields.heroImage) ? ev.fields.heroImage : null;
+const bodyHtml = ev ? renderRichText(ev.fields.body, ctx, 1) : '';
+---
+
+<BaseLayout
+  title={ev ? ev.fields.title : t.notFoundHeading}
+  description={ev?.fields.summary ?? undefined}
+  ctx={ctx}
+  org={orgRes.data}
+  apiError={apiError}
+  currentPath={`/events/${slug}`}
+>
+  <article class="article-shell">
+    <a class="back-link" href={buildPageUrl('/events', ctx)}>
+      {t.backToEvents}
+    </a>
+
+    {
+      !ev ? (
+        <section>
+          <h1>{t.notFoundHeading}</h1>
+          <p>{t.notFoundEventBody}</p>
+        </section>
+      ) : (
+        <>
+          <div class="badge-row">
+            {ev.sys.status === 'draft' && <span class="badge badge-draft">{t.draftBadge}</span>}
+            {ev.fields.category && (
+              <span class="badge badge-heather">
+                {t.categories[ev.fields.category] ?? ev.fields.category}
+              </span>
+            )}
+            {ev.fields.isFree && <span class="badge badge-moss">{t.freeBadge}</span>}
+            {ev.fields.isOnline && <span class="badge">{t.onlineBadge}</span>}
+          </div>
+
+          <h1>{ev.fields.title}</h1>
+          {ev.fields.summary && <p class="hero-lead">{ev.fields.summary}</p>}
+
+          {heroImg && (
+            <figure class="article-hero">
+              <img
+                src={resolveImageUrl(heroImg, ctx, { width: 1200, format: 'webp', quality: 82 })}
+                alt={heroImg.altText}
+                width={heroImg.sys.width ?? 1200}
+                height={heroImg.sys.height ?? 800}
+                fetchpriority="high"
+                decoding="async"
+              />
+            </figure>
+          )}
+
+          <section class="meta-panel" aria-label={t.ctaViewEvent}>
+            <dl class="meta-dl">
+              <div>
+                <dt>{t.labelDateAndTime}</dt>
+                <dd>
+                  <time datetime={ev.fields.startDate}>
+                    {formatUkDateTime(ev.fields.startDate, ctx.locale)}
+                  </time>
+                  {ev.fields.endDate && ` – ${formatTimeOnly(ev.fields.endDate, ctx.locale)}`}
+                </dd>
+              </div>
+              {(ev.fields.venueName || ev.fields.address || ev.fields.isOnline) && (
+                <div>
+                  <dt>{t.labelVenue}</dt>
+                  <dd>
+                    {ev.fields.venueName ?? (ev.fields.isOnline ? t.onlineBadge : '')}
+                    {ev.fields.address ? `\n${ev.fields.address}` : ''}
+                  </dd>
+                </div>
+              )}
+              {ev.fields.isFree !== undefined && ev.fields.isFree !== null && (
+                <div>
+                  <dt>{t.labelCost}</dt>
+                  <dd>{ev.fields.isFree ? t.freeBadge : 'Ticketed'}</dd>
+                </div>
+              )}
+              {ev.fields.category && (
+                <div>
+                  <dt>{t.labelCategory}</dt>
+                  <dd>{t.categories[ev.fields.category] ?? ev.fields.category}</dd>
+                </div>
+              )}
+            </dl>
+          </section>
+
+          {ev.fields.accessibilityNotes && (
+            <aside class="callout" aria-labelledby="event-a11y-heading">
+              <h2 id="event-a11y-heading">{t.labelAccessibility}</h2>
+              <p style="margin: 0;">{ev.fields.accessibilityNotes}</p>
+            </aside>
+          )}
+
+          {bodyHtml && <div class="prose" set:html={bodyHtml} />}
+
+          {isSafeExternalUrl(ev.fields.bookingUrl) && (
+            <div class="button-row" style="margin-block-start: 1.75rem;">
+              <a
+                class="btn btn-primary"
+                href={ev.fields.bookingUrl!}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t.ctaBookPlace}
+              </a>
+            </div>
+          )}
+        </>
+      )
+    }
+  </article>
+</BaseLayout>

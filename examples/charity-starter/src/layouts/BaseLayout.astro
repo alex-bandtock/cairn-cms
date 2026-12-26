@@ -1,0 +1,269 @@
+---
+import '../styles/site.css';
+import {
+  buildExitPreviewUrl,
+  buildLocaleToggleUrl,
+  buildPageUrl,
+  isHydratedAsset,
+  resolveImageUrl,
+  type RequestContext,
+} from '../lib/cairn';
+import { getLabels } from '../lib/i18n';
+import type { OrgProfileEntry } from '../lib/types';
+
+export interface Props {
+  title: string;
+  description?: string;
+  ctx: RequestContext;
+  org: OrgProfileEntry | null;
+  apiError?: string | null;
+  currentPath: string;
+}
+
+const { title, description, ctx, org, apiError, currentPath } = Astro.props;
+const t = getLabels(ctx.locale);
+
+const defaultOrgName =
+  ctx.locale === 'gd' ? 'Pantraidh Coimhearsnachd Fhoirthe' : 'Forth Community Pantry';
+const siteName = org?.fields.name ?? defaultOrgName;
+const charityNumber = org?.fields.charityNumber ?? 'SC049812';
+const pageDescription =
+  description ??
+  org?.fields.tagline ??
+  'Dignified, affordable food and warm community support in Leith, Edinburgh.';
+
+const logoAsset = isHydratedAsset(org?.fields.logo) ? org.fields.logo : null;
+const logoSrc = logoAsset
+  ? resolveImageUrl(logoAsset, ctx, { width: 120, format: 'webp', quality: 85 })
+  : null;
+
+const navLinks = [
+  { path: '/', label: t.navHome },
+  { path: '/news', label: t.navNews },
+  { path: '/events', label: t.navEvents },
+  { path: '/appeals', label: t.navAppeals },
+  { path: '/services', label: t.navServices },
+  { path: '/about', label: t.navAbout },
+];
+
+const enUrl = buildLocaleToggleUrl(ctx.url, 'en-GB');
+const gdUrl = buildLocaleToggleUrl(ctx.url, 'gd');
+const exitPreviewUrl = buildExitPreviewUrl(ctx.url);
+
+const combinedNotice = ctx.configError ?? apiError ?? null;
+const oscrUrl = `https://www.oscr.org.uk/about-charities/search-the-register/charity-details?number=${encodeURIComponent(charityNumber)}`;
+---
+
+<!doctype html>
+<html lang={ctx.locale}>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>{title} | {siteName}</title>
+    <meta name="description" content={pageDescription} />
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      rel="stylesheet"
+      href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap"
+    />
+  </head>
+  <body>
+    <a class="skip-link" href="#main-content">{t.skipToContent}</a>
+
+    {
+      ctx.preview && (
+        <div
+          class="preview-banner"
+          role="region"
+          aria-label={t.previewBannerBadge}
+          data-preview-banner="true"
+        >
+          <div class="container preview-banner-inner">
+            <div class="preview-banner-copy">
+              <span class="preview-badge">{t.previewBannerBadge}</span>
+              <span>{t.previewBannerMessage}</span>
+              {ctx.previewWarning && <strong>{ctx.previewWarning}</strong>}
+            </div>
+            <a class="preview-exit-link" href={exitPreviewUrl}>
+              {t.exitPreview}
+            </a>
+          </div>
+        </div>
+      )
+    }
+
+    <header class="site-header">
+      <div class="container header-inner">
+        <a class="brand-link" href={buildPageUrl('/', ctx)}>
+          {
+            logoSrc && (
+              <img
+                class="brand-logo"
+                src={logoSrc}
+                alt={logoAsset?.altText ?? ''}
+                width="44"
+                height="44"
+                decoding="async"
+              />
+            )
+          }
+          <span class="brand-text">
+            <span class="brand-name">{siteName}</span>
+            <span class="brand-charity-no">{t.labelCharityRegNo} {charityNumber}</span>
+          </span>
+        </a>
+
+        <div class="header-nav-group">
+          <nav class="primary-nav" aria-label={t.primaryNavLabel}>
+            <ul>
+              {
+                navLinks.map((item) => {
+                  const isActive =
+                    item.path === '/'
+                      ? currentPath === '/'
+                      : currentPath === item.path || currentPath.startsWith(`${item.path}/`);
+                  return (
+                    <li>
+                      <a
+                        href={buildPageUrl(item.path, ctx)}
+                        aria-current={isActive ? 'page' : undefined}
+                      >
+                        {item.label}
+                      </a>
+                    </li>
+                  );
+                })
+              }
+            </ul>
+          </nav>
+
+          <nav class="lang-nav" aria-label={t.languageNavLabel}>
+            <ul>
+              <li>
+                <a
+                  href={enUrl}
+                  hreflang="en-GB"
+                  aria-current={ctx.locale === 'en-GB' ? 'true' : undefined}
+                >
+                  English
+                </a>
+              </li>
+              <li>
+                <a
+                  href={gdUrl}
+                  hreflang="gd"
+                  aria-current={ctx.locale === 'gd' ? 'true' : undefined}
+                >
+                  Gàidhlig
+                </a>
+              </li>
+            </ul>
+          </nav>
+        </div>
+      </div>
+    </header>
+
+    <main id="main-content" class="container">
+      {
+        combinedNotice && (
+          <aside class="cairn-notice" role="status">
+            <strong>Cairn CMS Notice:</strong> {combinedNotice}
+          </aside>
+        )
+      }
+      <slot />
+    </main>
+
+    <footer class="site-footer">
+      <div class="container">
+        <div class="footer-grid">
+          <div>
+            <h2>{siteName}</h2>
+            <p>
+              {t.labelCharityRegNo}{' '}
+              <span class="charity-reg-code">{charityNumber}</span>
+            </p>
+            <p>
+              <a href={oscrUrl} target="_blank" rel="noopener noreferrer">
+                {t.labelVerifyOscr}
+              </a>
+            </p>
+            {
+              org?.fields.address && (
+                <p>
+                  {org.fields.address}
+                  {org.fields.postcode ? `, ${org.fields.postcode}` : ''}
+                </p>
+              )
+            }
+          </div>
+
+          <div>
+            <h2>{t.labelContactHeading}</h2>
+            {
+              org?.fields.phone && (
+                <p>
+                  {t.labelPhone}:{' '}
+                  <a href={`tel:${org.fields.phone.replace(/\s+/g, '')}`}>{org.fields.phone}</a>
+                </p>
+              )
+            }
+            {
+              org?.fields.email && (
+                <p>
+                  {t.labelEmail}: <a href={`mailto:${org.fields.email}`}>{org.fields.email}</a>
+                </p>
+              )
+            }
+            {
+              !org && (
+                <p>42 Great Junction Street, Leith, Edinburgh, EH6 5LA · 0131 555 0194</p>
+              )
+            }
+          </div>
+
+          <div>
+            <h2>{t.labelSafeguardingHeading}</h2>
+            {
+              org?.fields.safeguardingLeadName && (
+                <p>
+                  {t.labelSafeguardingLead}: <strong>{org.fields.safeguardingLeadName}</strong>
+                </p>
+              )
+            }
+            {
+              org?.fields.safeguardingContactEmail && (
+                <p>
+                  <a href={`mailto:${org.fields.safeguardingContactEmail}`}>
+                    {org.fields.safeguardingContactEmail}
+                  </a>
+                </p>
+              )
+            }
+            <p>
+              <a href={`${buildPageUrl('/about', ctx)}#policies`}>{t.sectionPolicies}</a>
+            </p>
+          </div>
+
+          {
+            org?.fields.giftAidEnabled !== false && org?.fields.giftAidDeclaration && (
+              <div>
+                <h2>{t.labelGiftAidHeading}</h2>
+                <p>{org.fields.giftAidDeclaration}</p>
+              </div>
+            )
+          }
+        </div>
+
+        <div class="footer-colophon">
+          <span>
+            {siteName} · {t.labelCharityRegNo} {charityNumber}
+          </span>
+          <span>{t.poweredBy}</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,397 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import {
+  buildPageUrl,
+  formatGbp,
+  formatUkDate,
+  formatUkDateTime,
+  getRequestContext,
+  isHydratedAsset,
+  isHydratedEntry,
+  isSafeExternalUrl,
+  resolveImageUrl,
+  safeQuery,
+} from '../lib/cairn';
+import { getLabels } from '../lib/i18n';
+import type {
+  EventFields,
+  FundraisingAppealFields,
+  NewsStoryFields,
+  OrgProfileFields,
+  SupportServiceFields,
+} from '../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+
+const [orgRes, storiesRes, eventsRes, appealsRes, servicesRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<NewsStoryFields>('news_story', {
+            locale: ctx.locale,
+            include: 2,
+            order: '-fields.publishDate',
+            limit: 3,
+          }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<EventFields>('event', {
+            locale: ctx.locale,
+            include: 1,
+            order: 'fields.startDate',
+            limit: 4,
+          }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<FundraisingAppealFields>('fundraising_appeal', {
+            locale: ctx.locale,
+            include: 1,
+            order: '-publishedAt',
+            limit: 2,
+          }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<SupportServiceFields>('support_service', {
+            locale: ctx.locale,
+            include: 1,
+            order: 'publishedAt',
+            limit: 2,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+      { data: null, error: null },
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const apiError =
+  orgRes.error ?? storiesRes.error ?? eventsRes.error ?? appealsRes.error ?? servicesRes.error;
+
+const org = orgRes.data;
+const stories = storiesRes.data?.items ?? [];
+const events = eventsRes.data?.items ?? [];
+const appeals = appealsRes.data?.items ?? [];
+const services = servicesRes.data?.items ?? [];
+
+const featuredStory = stories.find((s) => s.fields.featured) ?? stories[0] ?? null;
+const spotlightAppeal = appeals.find((a) => a.fields.isUrgent) ?? appeals[0] ?? null;
+
+// Pick crisp 1200x800 editorial hero image for LCP
+const heroAssetCandidates = [
+  featuredStory?.fields.featuredImage,
+  services[0]?.fields.image,
+  spotlightAppeal?.fields.heroImage,
+  org?.fields.logo,
+];
+const heroAsset = heroAssetCandidates.find(isHydratedAsset) ?? null;
+
+const heroTitle =
+  org?.fields.name ??
+  (ctx.locale === 'gd' ? 'Pantraidh Coimhearsnachd Fhoirthe' : 'Forth Community Pantry');
+const heroLead =
+  org?.fields.tagline ??
+  'Dignified, affordable food and warm community support in Leith, Edinburgh.';
+---
+
+<BaseLayout
+  title={t.navHome}
+  description={heroLead}
+  ctx={ctx}
+  org={org}
+  apiError={apiError}
+  currentPath="/"
+>
+  <section class="hero" aria-labelledby="home-hero-heading">
+    <div>
+      <p class="hero-eyebrow">
+        {t.labelCharityRegNo} {org?.fields.charityNumber ?? 'SC049812'} · Leith, Edinburgh
+      </p>
+      <h1 id="home-hero-heading">{heroTitle}</h1>
+      <p class="hero-lead">{heroLead}</p>
+      <div class="button-row">
+        <a class="btn btn-primary" href={buildPageUrl('/services', ctx)}>
+          {t.ctaServices}
+        </a>
+        <a class="btn btn-secondary" href={buildPageUrl('/appeals', ctx)}>
+          {t.ctaAppeals}
+        </a>
+      </div>
+    </div>
+
+    {
+      heroAsset && (
+        <figure class="hero-media">
+          <img
+            src={resolveImageUrl(heroAsset, ctx, { width: 1200, format: 'webp', quality: 82 })}
+            alt={heroAsset.altText}
+            width={heroAsset.sys.width ?? 1200}
+            height={heroAsset.sys.height ?? 800}
+            fetchpriority="high"
+            decoding="async"
+          />
+        </figure>
+      )
+    }
+  </section>
+
+  {
+    spotlightAppeal && (() => {
+      const target = Math.max(1, spotlightAppeal.fields.targetAmountGbp);
+      const raised = Math.max(0, spotlightAppeal.fields.raisedAmountGbp ?? 0);
+      const pct = Math.min(100, Math.round((raised / target) * 100));
+      return (
+        <section class="appeal-spotlight" aria-labelledby="spotlight-appeal-heading">
+          <div class="badge-row">
+            {spotlightAppeal.fields.isUrgent && (
+              <span class="badge badge-warning">{t.urgentBadge}</span>
+            )}
+            {spotlightAppeal.fields.giftAidEligible && (
+              <span class="badge badge-moss">{t.giftAidBadge}</span>
+            )}
+          </div>
+          <h2 id="spotlight-appeal-heading">{spotlightAppeal.fields.title}</h2>
+          <p>{spotlightAppeal.fields.summary}</p>
+          <div class="progress-block">
+            <div class="progress-stats">
+              <span class="progress-raised">
+                {formatGbp(raised)} {t.labelRaisedOf} {formatGbp(target)}
+              </span>
+              <span class="progress-pct">{pct}%</span>
+            </div>
+            <progress
+              value={raised}
+              max={target}
+              aria-label={`${spotlightAppeal.fields.title}: ${pct}%`}
+            >
+              {pct}%
+            </progress>
+          </div>
+          <div class="button-row">
+            {isSafeExternalUrl(spotlightAppeal.fields.donateUrl) && (
+              <a
+                class="btn btn-primary"
+                href={spotlightAppeal.fields.donateUrl!}
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                {t.ctaDonateNow}
+              </a>
+            )}
+            <a class="btn btn-secondary" href={buildPageUrl('/appeals', ctx)}>
+              {t.ctaAllAppeals}
+            </a>
+          </div>
+        </section>
+      );
+    })()
+  }
+
+  <section class="page-section" aria-labelledby="home-news-heading">
+    <div class="section-header">
+      <h2 id="home-news-heading">{t.sectionLatestNews}</h2>
+      <a href={buildPageUrl('/news', ctx)}>{t.ctaAllNews}</a>
+    </div>
+
+    {
+      stories.length === 0 ? (
+        <p class="card-meta">{t.emptyNews}</p>
+      ) : (
+        <div class="card-grid">
+          {stories.map((story) => {
+            const img = isHydratedAsset(story.fields.featuredImage)
+              ? story.fields.featuredImage
+              : null;
+            const author = isHydratedEntry(story.fields.author)
+              ? story.fields.author
+              : null;
+            return (
+              <article class="card">
+                {img && (
+                  <div class="card-media">
+                    <img
+                      src={resolveImageUrl(img, ctx, { width: 640, format: 'webp', quality: 80 })}
+                      alt={img.altText}
+                      width={img.sys.width ?? 640}
+                      height={img.sys.height ?? 427}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div class="card-body">
+                  <div class="badge-row">
+                    {story.fields.category && (
+                      <span class="badge badge-heather">
+                        {t.categories[story.fields.category] ?? story.fields.category}
+                      </span>
+                    )}
+                    {story.fields.featured && (
+                      <span class="badge badge-moss">{t.featuredBadge}</span>
+                    )}
+                    {story.sys.status === 'draft' && (
+                      <span class="badge badge-draft">{t.draftBadge}</span>
+                    )}
+                  </div>
+                  <h3>
+                    <a href={buildPageUrl(`/news/${story.fields.slug}`, ctx)}>
+                      {story.fields.title}
+                    </a>
+                  </h3>
+                  <p class="card-meta">
+                    <time datetime={story.fields.publishDate}>
+                      {formatUkDate(story.fields.publishDate, ctx.locale)}
+                    </time>
+                    {author && ` · ${author.fields.fullName}`}
+                  </p>
+                  {story.fields.excerpt && <p class="card-text">{story.fields.excerpt}</p>}
+                  <a
+                    class="card-footer-link"
+                    href={buildPageUrl(`/news/${story.fields.slug}`, ctx)}
+                  >
+                    {t.ctaReadStory} →
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )
+    }
+  </section>
+
+  <section class="page-section" aria-labelledby="home-events-heading">
+    <div class="section-header">
+      <h2 id="home-events-heading">{t.sectionUpcomingEvents}</h2>
+      <a href={buildPageUrl('/events', ctx)}>{t.ctaAllEvents}</a>
+    </div>
+
+    {
+      events.length === 0 ? (
+        <p class="card-meta">{t.emptyEvents}</p>
+      ) : (
+        <div class="card-grid">
+          {events.map((ev) => {
+            const img = isHydratedAsset(ev.fields.heroImage) ? ev.fields.heroImage : null;
+            return (
+              <article class="card">
+                {img && (
+                  <div class="card-media">
+                    <img
+                      src={resolveImageUrl(img, ctx, { width: 640, format: 'webp', quality: 80 })}
+                      alt={img.altText}
+                      width={img.sys.width ?? 640}
+                      height={img.sys.height ?? 427}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div class="card-body">
+                  <div class="badge-row">
+                    {ev.sys.status === 'draft' && (
+                      <span class="badge badge-draft">{t.draftBadge}</span>
+                    )}
+                    {ev.fields.isFree && <span class="badge badge-moss">{t.freeBadge}</span>}
+                    {ev.fields.isOnline && (
+                      <span class="badge badge-heather">{t.onlineBadge}</span>
+                    )}
+                  </div>
+                  <h3>
+                    <a href={buildPageUrl(`/events/${ev.fields.slug}`, ctx)}>
+                      {ev.fields.title}
+                    </a>
+                  </h3>
+                  <p class="card-meta">
+                    <time datetime={ev.fields.startDate}>
+                      {formatUkDateTime(ev.fields.startDate, ctx.locale)}
+                    </time>
+                    {ev.fields.venueName && ` · ${ev.fields.venueName}`}
+                  </p>
+                  {ev.fields.summary && <p class="card-text">{ev.fields.summary}</p>}
+                  <a
+                    class="card-footer-link"
+                    href={buildPageUrl(`/events/${ev.fields.slug}`, ctx)}
+                  >
+                    {t.ctaViewEvent} →
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )
+    }
+  </section>
+
+  <section class="page-section" aria-labelledby="home-services-heading">
+    <div class="section-header">
+      <h2 id="home-services-heading">{t.sectionSupportServices}</h2>
+      <a href={buildPageUrl('/services', ctx)}>{t.ctaAllServices}</a>
+    </div>
+
+    {
+      services.length === 0 ? (
+        <p class="card-meta">{t.emptyServices}</p>
+      ) : (
+        <div class="card-grid-2">
+          {services.map((svc) => {
+            const img = isHydratedAsset(svc.fields.image) ? svc.fields.image : null;
+            return (
+              <article class="card">
+                {img && (
+                  <div class="card-media">
+                    <img
+                      src={resolveImageUrl(img, ctx, { width: 640, format: 'webp', quality: 80 })}
+                      alt={img.altText}
+                      width={img.sys.width ?? 640}
+                      height={img.sys.height ?? 427}
+                      loading="lazy"
+                      decoding="async"
+                    />
+                  </div>
+                )}
+                <div class="card-body">
+                  <div class="badge-row">
+                    {svc.fields.serviceType && (
+                      <span class="badge badge-heather">
+                        {t.serviceTypes[svc.fields.serviceType] ?? svc.fields.serviceType}
+                      </span>
+                    )}
+                    <span class="badge badge-moss">
+                      {svc.fields.referralRequired ? t.referralRequiredBadge : t.noReferralBadge}
+                    </span>
+                  </div>
+                  <h3>{svc.fields.title}</h3>
+                  <p class="card-text">{svc.fields.summary}</p>
+                  {svc.fields.openingHours && (
+                    <p class="card-meta">
+                      <strong>{t.labelOpeningHours}:</strong> {svc.fields.openingHours}
+                    </p>
+                  )}
+                  <a class="card-footer-link" href={buildPageUrl('/services', ctx)}>
+                    {t.ctaAllServices} →
+                  </a>
+                </div>
+              </article>
+            );
+          })}
+        </div>
+      )
+    }
+  </section>
+</BaseLayout>

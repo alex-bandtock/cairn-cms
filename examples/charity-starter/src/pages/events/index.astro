@@ -1,0 +1,109 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import {
+  buildPageUrl,
+  formatUkDateTime,
+  getRequestContext,
+  isHydratedAsset,
+  resolveImageUrl,
+  safeQuery,
+} from '../../lib/cairn';
+import { getLabels } from '../../lib/i18n';
+import type { EventFields, OrgProfileFields } from '../../lib/types';
+
+const ctx = getRequestContext(Astro.request, Astro.response.headers);
+const t = getLabels(ctx.locale);
+
+const [orgRes, eventsRes] = ctx.client
+  ? await Promise.all([
+      safeQuery(
+        () => ctx.client!.getSingleton<OrgProfileFields>('org_profile', { locale: ctx.locale, include: 1 }),
+        null,
+      ),
+      safeQuery(
+        () =>
+          ctx.client!.getEntries<EventFields>('event', {
+            locale: ctx.locale,
+            include: 1,
+            order: 'fields.startDate',
+            limit: 20,
+          }),
+        null,
+      ),
+    ])
+  : [
+      { data: null, error: null },
+      { data: null, error: null },
+    ];
+
+const events = eventsRes.data?.items ?? [];
+const apiError = orgRes.error ?? eventsRes.error;
+---
+
+<BaseLayout
+  title={t.navEvents}
+  ctx={ctx}
+  org={orgRes.data}
+  apiError={apiError}
+  currentPath="/events"
+>
+  <div class="page-intro">
+    <h1>{t.sectionUpcomingEvents}</h1>
+  </div>
+
+  {
+    events.length === 0 ? (
+      <p class="card-meta">{t.emptyEvents}</p>
+    ) : (
+      <div class="card-grid">
+        {events.map((ev, idx) => {
+          const img = isHydratedAsset(ev.fields.heroImage) ? ev.fields.heroImage : null;
+          return (
+            <article class="card">
+              {img && (
+                <div class="card-media">
+                  <img
+                    src={resolveImageUrl(img, ctx, { width: 640, format: 'webp', quality: 80 })}
+                    alt={img.altText}
+                    width={img.sys.width ?? 640}
+                    height={img.sys.height ?? 427}
+                    fetchpriority={idx === 0 ? 'high' : undefined}
+                    loading={idx === 0 ? undefined : 'lazy'}
+                    decoding="async"
+                  />
+                </div>
+              )}
+              <div class="card-body">
+                <div class="badge-row">
+                  {ev.sys.status === 'draft' && (
+                    <span class="badge badge-draft">{t.draftBadge}</span>
+                  )}
+                  {ev.fields.category && (
+                    <span class="badge badge-heather">
+                      {t.categories[ev.fields.category] ?? ev.fields.category}
+                    </span>
+                  )}
+                  {ev.fields.isFree && <span class="badge badge-moss">{t.freeBadge}</span>}
+                  {ev.fields.isOnline && <span class="badge">{t.onlineBadge}</span>}
+                </div>
+                <h2>
+                  <a href={buildPageUrl(`/events/${ev.fields.slug}`, ctx)}>{ev.fields.title}</a>
+                </h2>
+                <p class="card-meta">
+                  <time datetime={ev.fields.startDate}>
+                    {formatUkDateTime(ev.fields.startDate, ctx.locale)}
+                  </time>
+                  {ev.fields.venueName && ` · ${ev.fields.venueName}`}
+                </p>
+                {ev.fields.summary && <p class="card-text">{ev.fields.summary}</p>}
+                <a class="card-footer-link" href={buildPageUrl(`/events/${ev.fields.slug}`, ctx)}>
+                  {t.ctaViewEvent} →
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    )
+  }
+</BaseLayout>
