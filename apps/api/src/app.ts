@@ -39,6 +39,16 @@ import { createSuperAdminRoutes } from './tenancy/super-routes.js';
 import { createSpaceAdminRoutes } from './tenancy/space-routes.js';
 import { createAssetAdminRoutes } from './media/asset-routes.js';
 import { createMediaRoutes } from './routes/media.js';
+import { createContentAdminRoutes } from './routes/admin.js';
+import { createApiKeyAdminRoutes } from './routes/admin-api-keys.js';
+import { createDeliveryRoutes } from './routes/delivery.js';
+import { createInternalRoutes } from './routes/internal.js';
+import {
+  createWebhookService,
+  type WebhookService,
+} from './webhooks/dispatcher.js';
+import { createWebhookAdminRoutes } from './webhooks/routes.js';
+import type { DnsLookupFn } from './webhooks/ssrf.js';
 
 export const APP_VERSION = '0.1.0';
 
@@ -52,6 +62,9 @@ export interface AppDependencies {
   rateLimiter?: RateLimiter;
   googleOAuthClient?: GoogleOAuthClient;
   checkDbHealth?: () => Promise<boolean>;
+  webhookService?: WebhookService;
+  webhookDnsLookup?: DnsLookupFn;
+  webhookTimeoutMs?: number;
   version?: string;
 }
 
@@ -96,6 +109,23 @@ export function createApp(deps: AppDependencies) {
         return false;
       }
     });
+  const webhookService =
+    deps.webhookService ??
+    createWebhookService({
+      db,
+      env,
+      dnsLookup: deps.webhookDnsLookup,
+      timeoutMs: deps.webhookTimeoutMs,
+    });
+  const contentEvents = {
+    emit(
+      space: { id: string; slug: string },
+      event: Parameters<WebhookService['dispatchEvent']>[1],
+      data: Record<string, unknown>,
+    ) {
+      webhookService.dispatchEvent(space, event, data);
+    },
+  };
 
   const app = new Hono<AppEnv>();
 
@@ -160,7 +190,18 @@ export function createApp(deps: AppDependencies) {
   const publicCors = cors({
     origin: '*',
     allowMethods: ['GET', 'HEAD', 'OPTIONS'],
-    allowHeaders: ['Authorization', 'Content-Type', 'X-Cairn-Preview'],
+    allowHeaders: [
+      'Authorization',
+      'Content-Type',
+      'X-Cairn-Preview',
+      'If-None-Match',
+    ],
+    exposeHeaders: [
+      'ETag',
+      'Retry-After',
+      'X-Cairn-Quota-Limit',
+      'X-Cairn-Quota-Remaining',
+    ],
   });
   app.use('/api/v1/*', publicCors);
   app.use('/api/media/*', publicCors);
@@ -196,11 +237,39 @@ export function createApp(deps: AppDependencies) {
     createSpaceAdminRoutes({ db, env, email }),
   );
   app.route(
+    '/api/admin/spaces/:space',
+    createContentAdminRoutes({ db, events: contentEvents }),
+  );
+  app.route(
     '/api/admin/spaces/:space/assets',
-    createAssetAdminRoutes({ db, env, storage }),
+    createAssetAdminRoutes({
+      db,
+      env,
+      storage,
+      onAssetEvent: (space, event, data) => {
+        webhookService.dispatchEvent(space, event, data);
+      },
+    }),
+  );
+  app.route(
+    '/api/admin/spaces/:space/api-keys',
+    createApiKeyAdminRoutes({ db }),
+  );
+  app.route(
+    '/api/admin/spaces/:space/webhooks',
+    createWebhookAdminRoutes({ db, env, webhookService }),
   );
 
-  // 6. Public Media delivery & on-the-fly sharp transforms
+  // 6. Delivery & Preview REST API + OpenAPI 3.1 (/api/v1/*)
+  app.route('/api/v1', createDeliveryRoutes({ db, env, version }));
+
+  // 7. Internal Cron Scheduler endpoint (/api/internal/*)
+  app.route(
+    '/api/internal',
+    createInternalRoutes({ db, env, webhookService }),
+  );
+
+  // 8. Public Media delivery & on-the-fly sharp transforms
   app.route('/api/media', createMediaRoutes({ db, storage }));
 
   // 7. Explicit JSON 404 catch-all for unknown /api/* routes (MUST precede SPA fallback)

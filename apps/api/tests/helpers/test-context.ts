@@ -10,6 +10,11 @@ import type { StorageAdapter } from '../../src/media/storage/types.js';
 import type { EmailMessage, EmailTransport } from '../../src/auth/email.js';
 import type { GoogleOAuthClient } from '../../src/auth/google-oauth.js';
 import { createRateLimiter, type RateLimiter } from '../../src/auth/rate-limit.js';
+import {
+  createWebhookService,
+  type WebhookService,
+} from '../../src/webhooks/dispatcher.js';
+import type { DnsLookupFn } from '../../src/webhooks/ssrf.js';
 import { DEFAULT_TEST_DB_URL } from '../setup/global-setup.js';
 
 export function getTestDatabaseUrl(): string {
@@ -171,6 +176,7 @@ export interface TestContext {
   env: Env;
   storage: StorageAdapter;
   email: SpyEmailTransport;
+  webhookService: WebhookService;
   app: ReturnType<typeof createApp>;
   client: TestClient;
   uploadDir: string;
@@ -184,6 +190,8 @@ export async function createTestContext(options?: {
   googleOAuthClient?: GoogleOAuthClient;
   checkDbHealth?: () => Promise<boolean>;
   rateLimiter?: RateLimiter;
+  webhookDnsLookup?: DnsLookupFn;
+  webhookTimeoutMs?: number;
 }): Promise<TestContext> {
   const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-api-test-'));
   const databaseUrl = getTestDatabaseUrl();
@@ -207,6 +215,12 @@ export async function createTestContext(options?: {
   const storage = options?.storage ?? new LocalStorageAdapter({ rootDir: uploadDir });
   const email = createSpyEmailTransport();
   const rateLimiter = options?.rateLimiter ?? createRateLimiter();
+  const webhookService = createWebhookService({
+    db,
+    env,
+    dnsLookup: options?.webhookDnsLookup,
+    timeoutMs: options?.webhookTimeoutMs,
+  });
 
   const app = createApp({
     db,
@@ -215,6 +229,7 @@ export async function createTestContext(options?: {
     storage,
     email,
     rateLimiter,
+    webhookService,
     googleOAuthClient: options?.googleOAuthClient,
     checkDbHealth: options?.checkDbHealth ?? checkHealth,
   });
@@ -227,11 +242,13 @@ export async function createTestContext(options?: {
     env,
     storage,
     email,
+    webhookService,
     app,
     client: createClient(),
     uploadDir,
     createClient,
     async dispose() {
+      await webhookService.waitForPending();
       await close();
       await fs.rm(uploadDir, { recursive: true, force: true });
     },

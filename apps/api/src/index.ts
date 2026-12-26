@@ -6,6 +6,12 @@ import { ensureBootstrap } from './tenancy/bootstrap.js';
 import { createStorageAdapter } from './media/storage/index.js';
 import { createEmailTransport } from './auth/email.js';
 import { createApp } from './app.js';
+import { createWebhookService } from './webhooks/dispatcher.js';
+import { processScheduledEntries } from './scheduler/processor.js';
+import {
+  startSchedulerTicker,
+  type SchedulerTickerHandle,
+} from './scheduler/ticker.js';
 
 async function main() {
   const env = parseEnv(process.env);
@@ -25,6 +31,7 @@ async function main() {
 
   const storage = createStorageAdapter(env);
   const email = createEmailTransport(env);
+  const webhookService = createWebhookService({ db, env });
 
   const app = createApp({
     db,
@@ -32,6 +39,7 @@ async function main() {
     env,
     storage,
     email,
+    webhookService,
     checkDbHealth: checkHealth,
   });
 
@@ -48,6 +56,23 @@ async function main() {
     },
   );
 
+  let scheduler: SchedulerTickerHandle | null = null;
+  if (env.INTERNAL_SCHEDULER_ENABLED) {
+    scheduler = startSchedulerTicker({
+      intervalMs: env.SCHEDULER_INTERVAL_MS,
+      runTick: () =>
+        processScheduledEntries({
+          db,
+          dispatchWebhook: (space, event, data) => {
+            webhookService.dispatchEvent(space, event, data);
+          },
+        }),
+    });
+    console.log(
+      `[cairn:api] Internal scheduler ticker enabled (interval=${env.SCHEDULER_INTERVAL_MS}ms)`,
+    );
+  }
+
   let shuttingDown = false;
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
@@ -62,6 +87,8 @@ async function main() {
 
     server.close(async () => {
       try {
+        await scheduler?.stop();
+        await webhookService.waitForPending();
         await close();
         clearTimeout(forceExit);
         console.log('[cairn:api] Clean shutdown complete');

@@ -83,8 +83,13 @@ export function createAssetAdminRoutes(deps: {
   db: CairnDb;
   env: Env;
   storage: StorageAdapter;
+  onAssetEvent?: (
+    space: { id: string; slug: string },
+    event: 'asset.created' | 'asset.deleted',
+    data: Record<string, unknown>,
+  ) => void;
 }) {
-  const { db, env, storage } = deps;
+  const { db, env, storage, onAssetEvent } = deps;
   const app = new Hono<AppEnv>();
 
   // GET /api/admin/spaces/:space/assets
@@ -160,6 +165,13 @@ export function createAssetAdminRoutes(deps: {
       },
     );
 
+    onAssetEvent?.(space, 'asset.created', {
+      assetId: result.asset.id,
+      filename: result.asset.filename,
+      mimeType: result.asset.mimeType,
+      sizeBytes: result.asset.sizeBytes,
+    });
+
     return c.json(result, 201);
   });
 
@@ -219,6 +231,9 @@ export function createAssetAdminRoutes(deps: {
     }
 
     const result = await deleteAsset({ db, storage }, space, assetId, actor.id);
+    onAssetEvent?.(space, 'asset.deleted', {
+      assetId,
+    });
     return c.json(result);
   });
 

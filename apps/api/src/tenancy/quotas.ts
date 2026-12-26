@@ -129,34 +129,17 @@ export async function checkAndIncrementApiUsage(
   remaining: number;
 }> {
   const yearMonth = getCurrentYearMonth(now);
+  const limit = space.quotaMaxApiRequestsMonthly;
 
-  const existing = await db
-    .select({
-      deliveryRequests: apiUsageMonthly.deliveryRequests,
-      previewRequests: apiUsageMonthly.previewRequests,
-    })
-    .from(apiUsageMonthly)
-    .where(
-      and(
-        eq(apiUsageMonthly.spaceId, space.id),
-        eq(apiUsageMonthly.yearMonth, yearMonth),
-      ),
-    )
-    .limit(1);
-
-  const currentUsed = existing[0]
-    ? existing[0].deliveryRequests + existing[0].previewRequests
-    : 0;
-
-  if (currentUsed >= space.quotaMaxApiRequestsMonthly) {
+  if (limit <= 0) {
     const retryAfterSeconds = secondsUntilNextUtcMonth(now);
     throw quotaExceeded(
       'Monthly API request quota exceeded for this space',
       {
         resource: 'api_requests_monthly',
         yearMonth,
-        used: currentUsed,
-        limit: space.quotaMaxApiRequestsMonthly,
+        used: 0,
+        limit,
         retryAfterSeconds,
       },
       retryAfterSeconds,
@@ -182,21 +165,36 @@ export async function checkAndIncrementApiUsage(
         previewRequests: sql`${apiUsageMonthly.previewRequests} + ${previewInc}`,
         updatedAt: now,
       },
+      setWhere: sql`(${apiUsageMonthly.deliveryRequests} + ${apiUsageMonthly.previewRequests}) < ${limit}`,
     })
     .returning({
       deliveryRequests: apiUsageMonthly.deliveryRequests,
       previewRequests: apiUsageMonthly.previewRequests,
     });
 
-  const nextUsed = upserted[0]
-    ? upserted[0].deliveryRequests + upserted[0].previewRequests
-    : currentUsed + 1;
+  const row = upserted[0];
+  if (!row) {
+    const retryAfterSeconds = secondsUntilNextUtcMonth(now);
+    throw quotaExceeded(
+      'Monthly API request quota exceeded for this space',
+      {
+        resource: 'api_requests_monthly',
+        yearMonth,
+        used: limit,
+        limit,
+        retryAfterSeconds,
+      },
+      retryAfterSeconds,
+    );
+  }
+
+  const nextUsed = row.deliveryRequests + row.previewRequests;
 
   return {
     yearMonth,
     used: nextUsed,
-    limit: space.quotaMaxApiRequestsMonthly,
-    remaining: Math.max(0, space.quotaMaxApiRequestsMonthly - nextUsed),
+    limit,
+    remaining: Math.max(0, limit - nextUsed),
   };
 }
 
