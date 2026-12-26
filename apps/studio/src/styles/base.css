@@ -1,0 +1,196 @@
+/* Cairn Studio — Accessible Base Reset, Typography, Skip Link & Forced Colors */
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+  line-height: 1.55;
+  accent-color: var(--color-moss);
+  -webkit-text-size-adjust: 100%;
+  text-rendering: optimizeLegibility;
+}
+
+body {
+  margin: 0;
+  min-block-size: 100dvh;
+  background-color: var(--color-canvas);
+  color: var(--color-ink);
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-serif);
+  font-weight: 600;
+  line-height: 1.22;
+  letter-spacing: -0.015em;
+  color: var(--color-ink);
+  margin-block-start: 0;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 2.5vw, 2.05rem);
+  margin-block-end: 0.35rem;
+}
+
+h2 {
+  font-size: 1.3rem;
+  margin-block-end: 0.5rem;
+}
+
+h3 {
+  font-size: 1.08rem;
+  margin-block-end: 0.4rem;
+}
+
+p {
+  margin-block-start: 0;
+}
+
+a {
+  color: var(--color-moss);
+  text-underline-offset: 0.18em;
+}
+
+a:hover {
+  color: var(--color-moss-hover);
+}
+
+code,
+pre,
+kbd,
+samp,
+.mono {
+  font-family: var(--font-mono);
+}
+
+code {
+  font-size: 0.875em;
+  padding: 0.1em 0.35em;
+  border-radius: 4px;
+  background-color: var(--color-stone);
+}
+
+pre {
+  margin: 0;
+}
+
+pre code {
+  padding: 0;
+  background: transparent;
+  font-size: inherit;
+}
+
+pre[role='region'] {
+  overflow-x: auto;
+  padding: 1rem;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-stone);
+  font-size: 0.85rem;
+  line-height: 1.55;
+  color: var(--color-ink);
+}
+
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: 3px;
+}
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.sr-only {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
+
+.skip-link {
+  position: fixed;
+  inset-block-start: 0.75rem;
+  inset-inline-start: 0.75rem;
+  z-index: 300;
+  padding: 0.7rem 1rem;
+  border-radius: var(--radius-sm);
+  background-color: var(--color-moss);
+  color: var(--color-moss-ink);
+  font-weight: 600;
+  text-decoration: none;
+  box-shadow: var(--shadow-dialog);
+}
+
+.skip-link:not(:focus):not(:focus-visible) {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.small-text {
+  font-size: 0.875rem;
+}
+
+.xs-text {
+  font-size: 0.8rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+@media (forced-colors: active) {
+  .card,
+  .btn,
+  .status-pill,
+  .banner,
+  dialog.cairn-dialog[open],
+  .field-control,
+  .table-wrapper,
+  .kpi-card {
+    border: 1px solid CanvasText !important;
+  }
+
+  [aria-current='page'],
+  :focus-visible,
+  .sortable-list[data-drop]::before,
+  .sortable-list[data-drop]::after {
+    outline: 2px solid Highlight !important;
+    border-color: Highlight !important;
+  }
+}
