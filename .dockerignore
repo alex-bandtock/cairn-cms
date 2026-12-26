@@ -1,0 +1,47 @@
+# Git & VCS
+.git
+.gitignore
+.github
+
+# Dependencies & caches
+**/node_modules
+.pnpm-store
+**/.vite
+**/.astro
+**/*.tsbuildinfo
+
+# Local build outputs (rebuilt cleanly inside container)
+**/dist
+**/build
+coverage
+
+# Local data, uploads & logs
+**/data
+**/uploads
+**/*.log
+
+# Environment & secrets
+**/.env
+**/.env.*
+!.env.example
+
+# Docs, deploy IaC, tests & examples not needed in server image
+README.md
+CONTRIBUTING.md
+LICENSE
+docker-compose*.yml
+deploy
+tests
+examples/charity-starter/src
+examples/charity-starter/public
+
+# OS / editor / safety net
+.DS_Store
+Thumbs.db
+.idea
+.vscode
+**/.agents
+PROJECT.md
+ORIGINAL_REQUEST.md
+TEST_INFRA.md
+TEST_READY.md

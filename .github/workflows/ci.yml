@@ -1,0 +1,346 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  typecheck-build-test:
+    name: Build, Typecheck & Test (PG16)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cairn
+          POSTGRES_PASSWORD: cairn
+          POSTGRES_DB: cairn
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U cairn -d cairn"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+
+    env:
+      DATABASE_URL: postgresql://cairn:cairn@127.0.0.1:5432/cairn
+      TEST_DATABASE_URL: postgresql://cairn:cairn@127.0.0.1:5432/cairn_test
+      NODE_ENV: test
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build all workspaces (including Astro starter)
+        run: |
+          pnpm build
+          test -f apps/api/dist/index.js
+          test -f apps/studio/dist/index.html
+          test -f packages/shared/dist/index.js
+          test -f packages/sdk/dist/index.js
+          test -f packages/cli/dist/cli.js
+          test -f examples/charity-starter/dist/server/entry.mjs
+
+      - name: Typecheck all workspaces (including astro check)
+        run: pnpm typecheck
+
+      - name: Run all test suites against PostgreSQL 16
+        run: pnpm test
+
+      - name: Verify live seed & cairn typegen against compiled API
+        run: |
+          set -euo pipefail
+          SEED_DELIVERY_KEY="crn_live_ci_typegen_key_000001" \
+          SEED_PREVIEW_KEY="crn_prev_ci_typegen_key_000001" \
+          NODE_ENV=development \
+          pnpm db:seed
+
+          OUT_FILE="examples/charity-starter/.ci-typegen-check.ts"
+          API_PID=""
+          cleanup() {
+            if [ -n "$API_PID" ]; then
+              kill "$API_PID" 2>/dev/null || true
+              wait "$API_PID" 2>/dev/null || true
+            fi
+            rm -f "$OUT_FILE"
+          }
+          trap cleanup EXIT
+
+          NODE_ENV=development \
+          PORT=3100 \
+          HOST=127.0.0.1 \
+          APP_URL=http://127.0.0.1:3100 \
+          INTERNAL_SCHEDULER_ENABLED=false \
+          node apps/api/dist/index.js &
+          API_PID=$!
+
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:3100/healthz >/dev/null; then
+              break
+            fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:3100/readyz | grep -q '"db":"ok"'
+
+          node packages/cli/dist/cli.js typegen \
+            --url http://127.0.0.1:3100 \
+            --space forth-community-pantry \
+            --key crn_live_ci_typegen_key_000001 \
+            --out "$OUT_FILE"
+
+          grep -q "OrgProfileFields" "$OUT_FILE"
+          grep -q "EventFields" "$OUT_FILE"
+          pnpm exec tsc --noEmit --strict --target ES2022 --module NodeNext --moduleResolution NodeNext --skipLibCheck "$OUT_FILE"
+
+  scripts-and-iac:
+    name: Scripts, Compose, Caddy & Terraform
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Bash syntax & CLI smoke checks
+        run: |
+          set -euo pipefail
+          bash -n deploy/docker/backup.sh deploy/scripts/deploy-vps.sh deploy/gcp/deploy-gcp.sh
+          ./deploy/docker/backup.sh --help >/dev/null
+          ./deploy/scripts/deploy-vps.sh --help >/dev/null
+          ./deploy/gcp/deploy-gcp.sh --help >/dev/null
+          ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --dry-run >/dev/null
+          ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --mode multi-tenant --dry-run >/dev/null
+          OUT="$(./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --external-db "postgresql://u:ci_super_secret@ep.neon.tech/cairn?sslmode=require" --dry-run)"
+          if printf '%s' "$OUT" | grep -q "ci_super_secret"; then
+            echo "ERROR: --external-db secret leaked in --dry-run output" >&2
+            exit 1
+          fi
+          if ./deploy/gcp/deploy-gcp.sh --mode invalid-mode --dry-run >/dev/null 2>&1; then
+            echo "ERROR: deploy-gcp.sh accepted invalid --mode" >&2
+            exit 1
+          fi
+
+      - name: ShellCheck
+        run: shellcheck -S warning deploy/docker/backup.sh deploy/scripts/deploy-vps.sh deploy/gcp/deploy-gcp.sh
+
+      - name: Validate Docker Compose files (without .env and with env)
+        run: |
+          set -euo pipefail
+          docker compose -f docker-compose.dev.yml config --quiet
+          docker compose -f deploy/docker/docker-compose.yml config --quiet
+          POSTGRES_PASSWORD=ci_dummy_pg_pass \
+          SESSION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+          CRON_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
+          CAIRN_DOMAIN=cms.example.org \
+          ACME_EMAIL=ops@example.org \
+          docker compose -f deploy/docker/docker-compose.yml config --quiet
+
+      - name: Validate Caddyfile
+        run: |
+          docker run --rm \
+            -v "$PWD/deploy/docker/Caddyfile:/etc/caddy/Caddyfile:ro" \
+            caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: "1.9.8"
+          terraform_wrapper: false
+
+      - name: Terraform format & validate
+        run: |
+          set -euo pipefail
+          terraform -chdir=deploy/gcp/terraform fmt -check -recursive
+          terraform -chdir=deploy/gcp/terraform init -backend=false
+          terraform -chdir=deploy/gcp/terraform validate
+
+  docker-build:
+    name: Production Docker Build & Live Smoke Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build production Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          load: true
+          push: false
+          tags: cairn-cms:ci
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Enforce image size cap (< 220 MiB)
+        run: |
+          set -euo pipefail
+          SIZE_BYTES="$(docker image inspect cairn-cms:ci --format '{{.Size}}')"
+          MAX_BYTES=230686720
+          SIZE_MIB="$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')"
+          echo "Production image size: ${SIZE_BYTES} bytes (${SIZE_MIB} MiB; limit 220.00 MiB)"
+          if [ "$SIZE_BYTES" -ge "$MAX_BYTES" ]; then
+            echo "ERROR: Image exceeds 220 MiB cap!" >&2
+            exit 1
+          fi
+
+      - name: Live production container smoke test (PORT=8080, SPA, sharp WebP, SIGTERM)
+        run: |
+          set -euo pipefail
+          NET_NAME="cairn-ci-net"
+          PG_NAME="cairn-ci-pg"
+          APP_NAME="cairn-ci-app"
+          COOKIES="/tmp/cairn-ci-cookies.txt"
+          PNG_FILE="/tmp/cairn-ci-smoke.png"
+          WEBP_FILE="/tmp/cairn-ci-smoke.webp"
+          CRON_SECRET="fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
+
+          cleanup() {
+            docker rm -f "$APP_NAME" "$PG_NAME" >/dev/null 2>&1 || true
+            docker network rm "$NET_NAME" >/dev/null 2>&1 || true
+            rm -f "$COOKIES" "$PNG_FILE" "$WEBP_FILE"
+          }
+          trap cleanup EXIT
+
+          docker network create "$NET_NAME"
+          docker run -d --name "$PG_NAME" --network "$NET_NAME" \
+            -e POSTGRES_USER=cairn \
+            -e POSTGRES_PASSWORD=cairn \
+            -e POSTGRES_DB=cairn \
+            postgres:16-alpine
+
+          for _ in $(seq 1 30); do
+            if docker exec "$PG_NAME" pg_isready -U cairn -d cairn >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          docker run -d --name "$APP_NAME" --network "$NET_NAME" \
+            -p 127.0.0.1:8080:8080 \
+            -e NODE_ENV=production \
+            -e PORT=8080 \
+            -e HOST=0.0.0.0 \
+            -e APP_URL=http://127.0.0.1:8080 \
+            -e CAIRN_MODE=single-tenant \
+            -e DATABASE_URL=postgresql://cairn:cairn@cairn-ci-pg:5432/cairn \
+            -e SESSION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
+            -e CRON_SECRET="$CRON_SECRET" \
+            -e STORAGE_DRIVER=local \
+            -e AUTO_MIGRATE=true \
+            -e INTERNAL_SCHEDULER_ENABLED=false \
+            cairn-cms:ci
+
+          # 1. Verify non-root user
+          UID_NUM="$(docker exec "$APP_NAME" id -u)"
+          test "$UID_NUM" = "1000"
+
+          # 2. Wait for /healthz and verify /readyz
+          for _ in $(seq 1 30); do
+            if curl -sf http://127.0.0.1:8080/healthz >/dev/null 2>&1; then
+              break
+            fi
+            sleep 1
+          done
+
+          curl -sf http://127.0.0.1:8080/healthz | jq -e '.status == "ok" and .mode == "single-tenant"'
+          curl -sf http://127.0.0.1:8080/readyz | jq -e '.status == "ready" and .db == "ok"'
+
+          # 3. Verify Admin Studio SPA at / and /login
+          curl -sf -i http://127.0.0.1:8080/ | grep -qi "content-type: text/html"
+          curl -sf http://127.0.0.1:8080/ | grep -q '<div id="root">'
+          curl -sf http://127.0.0.1:8080/login | grep -q '<div id="root">'
+
+          # 4. Verify unknown /api/* returns JSON 404 (not HTML)
+          API_404_STATUS="$(curl -s -o /tmp/api404.json -w '%{http_code}' http://127.0.0.1:8080/api/does-not-exist)"
+          test "$API_404_STATUS" = "404"
+          jq -e '.error.code == "NOT_FOUND"' /tmp/api404.json
+          rm -f /tmp/api404.json
+
+          # 5. Verify internal cron endpoint auth
+          CRON_UNAUTH="$(curl -s -o /dev/null -w '%{http_code}' -X POST http://127.0.0.1:8080/api/internal/cron/publish-scheduled)"
+          test "$CRON_UNAUTH" = "401"
+          curl -sf -X POST \
+            -H "Authorization: Bearer ${CRON_SECRET}" \
+            http://127.0.0.1:8080/api/internal/cron/publish-scheduled \
+            | jq -e 'has("published") and has("unpublished")'
+
+          # 6. Verify /api/auth/setup + writable /app/uploads + live sharp musl WebP transform
+          curl -sf -c "$COOKIES" \
+            -H "Content-Type: application/json" \
+            -d '{"name":"CI Admin","email":"ci@forthpantry.org.uk","password":"CiSmokePassword123!"}' \
+            http://127.0.0.1:8080/api/auth/setup >/dev/null
+
+          python3 - "$PNG_FILE" <<'PY'
+          import struct, sys, zlib
+          w, h = 64, 64
+          raw = b"".join(b"\x00" + b"\x2b\x5b\x44" * w for _ in range(h))
+          def chunk(tag, data):
+              return struct.pack(">I", len(data)) + tag + data + struct.pack(">I", zlib.crc32(tag + data) & 0xffffffff)
+          png = (
+              b"\x89PNG\r\n\x1a\n"
+              + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0))
+              + chunk(b"IDAT", zlib.compress(raw))
+              + chunk(b"IEND", b"")
+          )
+          with open(sys.argv[1], "wb") as f:
+              f.write(png)
+          PY
+
+          ASSET_ID="$(curl -sf -b "$COOKIES" \
+            -H "X-Cairn-CSRF: 1" \
+            -F "file=@${PNG_FILE};type=image/png" \
+            -F "altText=CI smoke test image" \
+            http://127.0.0.1:8080/api/admin/spaces/forth-community-pantry/assets \
+            | jq -r '.asset.id')"
+          test -n "$ASSET_ID" && test "$ASSET_ID" != "null"
+
+          WEBP_CT="$(curl -sf -D - -o "$WEBP_FILE" \
+            "http://127.0.0.1:8080/api/media/forth-community-pantry/${ASSET_ID}?w=32&fm=webp" \
+            | grep -i '^content-type:' | tr -d '\r')"
+          echo "Transformed media header: ${WEBP_CT}"
+          echo "$WEBP_CT" | grep -qi "image/webp"
+
+          python3 - "$WEBP_FILE" <<'PY'
+          import sys
+          data = open(sys.argv[1], "rb").read(12)
+          assert data[:4] == b"RIFF" and data[8:12] == b"WEBP", f"Invalid WebP header: {data!r}"
+          print("Verified WebP magic bytes:", data[:4], data[8:12])
+          PY
+
+          # 7. Verify Docker HEALTHCHECK command
+          docker exec "$APP_NAME" node -e "fetch('http://127.0.0.1:' + (process.env.PORT || 3000) + '/healthz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"
+
+          # 8. Verify graceful SIGTERM exit code 0
+          docker stop -t 10 "$APP_NAME"
+          EXIT_CODE="$(docker inspect "$APP_NAME" --format '{{.State.ExitCode}}')"
+          test "$EXIT_CODE" = "0"

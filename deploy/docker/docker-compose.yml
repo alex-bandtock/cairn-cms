@@ -1,0 +1,137 @@
+name: cairn
+
+# Production single-container Cairn CMS + PostgreSQL 16 + Caddy (automatic HTTPS).
+# Defaults to CAIRN_MODE=single-tenant for simple, low-cost charity self-hosting.
+#
+# Quick start:
+#   1. Copy .env.example or run deploy/scripts/deploy-vps.sh to generate deploy/docker/.env
+#      with strong POSTGRES_PASSWORD, SESSION_SECRET, and CRON_SECRET (>= 32 chars).
+#   2. docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env up -d --build
+#
+# Note: POSTGRES_PASSWORD, SESSION_SECRET, and CRON_SECRET use `:-` so
+# `docker compose config --quiet` succeeds without a `.env` file in CI, while
+# postgres:16-alpine and Cairn (NODE_ENV=production) fail closed at runtime if unset.
+
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-cairn}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
+      POSTGRES_DB: ${POSTGRES_DB:-cairn}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    networks:
+      - cairn_internal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cairn} -d ${POSTGRES_DB:-cairn}"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 10s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  cairn:
+    image: ${CAIRN_IMAGE:-cairn-cms:local}
+    build:
+      context: ../..
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: 3000
+      CAIRN_MODE: ${CAIRN_MODE:-single-tenant}
+      APP_URL: ${CAIRN_SCHEME:-https}://${CAIRN_DOMAIN:-localhost}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-cairn}:${POSTGRES_PASSWORD:-}@db:5432/${POSTGRES_DB:-cairn}
+      SESSION_SECRET: ${SESSION_SECRET:-}
+      CRON_SECRET: ${CRON_SECRET:-}
+      STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
+      UPLOAD_DIR: /app/uploads
+      MAX_UPLOAD_BYTES: ${MAX_UPLOAD_BYTES:-15728640}
+      GCS_BUCKET: ${GCS_BUCKET:-}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+      S3_REGION: ${S3_REGION:-eu-west-2}
+      S3_ACCESS_KEY_ID: ${S3_ACCESS_KEY_ID:-}
+      S3_SECRET_ACCESS_KEY: ${S3_SECRET_ACCESS_KEY:-}
+      S3_FORCE_PATH_STYLE: ${S3_FORCE_PATH_STYLE:-false}
+      AUTO_MIGRATE: ${AUTO_MIGRATE:-true}
+      INTERNAL_SCHEDULER_ENABLED: ${INTERNAL_SCHEDULER_ENABLED:-true}
+      SCHEDULER_INTERVAL_MS: ${SCHEDULER_INTERVAL_MS:-60000}
+      WEBHOOK_ALLOW_PRIVATE_URLS: "false"
+      EMAIL_DRIVER: ${EMAIL_DRIVER:-console}
+      EMAIL_FROM: ${EMAIL_FROM:-Cairn CMS <noreply@cairn.local>}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_URL: ${SMTP_URL:-}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      DEFAULT_SPACE_SLUG: ${DEFAULT_SPACE_SLUG:-forth-community-pantry}
+      DEFAULT_SPACE_NAME: ${DEFAULT_SPACE_NAME:-Forth Community Pantry}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+      ADMIN_NAME: ${ADMIN_NAME:-Site Administrator}
+    volumes:
+      - uploads:/app/uploads
+    networks:
+      - cairn_internal
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "fetch('http://127.0.0.1:3000/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      cairn:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CAIRN_DOMAIN: ${CAIRN_DOMAIN:-localhost}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - cairn_internal
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+networks:
+  cairn_internal:
+    driver: bridge
+
+volumes:
+  pgdata:
+  uploads:
+  caddy_data:
+  caddy_config:
