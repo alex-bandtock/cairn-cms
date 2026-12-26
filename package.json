@@ -1,0 +1,34 @@
+{
+  "name": "cairn-cms",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=22.0.0",
+    "pnpm": ">=10.0.0"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @cairn-cms/shared build && pnpm --parallel --filter \"./apps/*\" dev",
+    "dev:api": "pnpm --filter @cairn-cms/shared build && pnpm --filter @cairn-cms/api dev",
+    "dev:studio": "pnpm --filter @cairn-cms/shared build && pnpm --filter @cairn-cms/studio dev",
+    "build": "pnpm -r build",
+    "typecheck": "pnpm -r typecheck",
+    "test": "pnpm -r test",
+    "test:shared": "pnpm --filter @cairn-cms/shared test",
+    "test:api": "pnpm --filter @cairn-cms/api test",
+    "db:up": "docker compose -f docker-compose.dev.yml up -d --wait",
+    "db:down": "docker compose -f docker-compose.dev.yml down",
+    "db:generate": "pnpm --filter @cairn-cms/api db:generate",
+    "db:migrate": "pnpm --filter @cairn-cms/api db:migrate",
+    "db:seed": "pnpm --filter @cairn-cms/api db:seed",
+    "clean": "pnpm -r clean"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.7"
+  }
+}

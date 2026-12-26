@@ -1,0 +1,355 @@
+import fs from 'node:fs';
+import fsp from 'node:fs/promises';
+import path from 'node:path';
+import { Hono } from 'hono';
+import { cors } from 'hono/cors';
+import { HTTPException } from 'hono/http-exception';
+import type { ContentfulStatusCode } from 'hono/utils/http-status';
+import type { Pool } from 'pg';
+import { ZodError } from 'zod';
+import { createErrorEnvelope } from '@cairn-cms/shared';
+import type { CairnDb } from './db/index.js';
+import type { Env } from './config/env.js';
+import type { AppEnv } from './types.js';
+import { AppError } from './errors.js';
+import {
+  createEmailTransport,
+  type EmailMessage,
+  type EmailTransport,
+} from './auth/email.js';
+import {
+  createDefaultGoogleOAuthClient,
+  type GoogleOAuthClient,
+} from './auth/google-oauth.js';
+import { createRateLimiter, type RateLimiter } from './auth/rate-limit.js';
+import { requireAuth, resolveSpace } from './auth/rbac.js';
+import { csrfProtection } from './auth/csrf.js';
+import {
+  StorageOperationError,
+  StoragePathError,
+  type StorageAdapter,
+} from './media/storage/types.js';
+import { createHealthRoutes } from './routes/health.js';
+import { createAuthRoutes } from './routes/auth.js';
+import {
+  createInvitePublicRoutes,
+  createPublicSpaceRequestRoutes,
+} from './routes/public.js';
+import { createSuperAdminRoutes } from './tenancy/super-routes.js';
+import { createSpaceAdminRoutes } from './tenancy/space-routes.js';
+import { createAssetAdminRoutes } from './media/asset-routes.js';
+import { createMediaRoutes } from './routes/media.js';
+
+export const APP_VERSION = '0.1.0';
+
+export interface AppDependencies {
+  db: CairnDb;
+  pool: Pool;
+  env: Env;
+  storage: StorageAdapter;
+  email?: EmailTransport;
+  onDevEmail?: (message: EmailMessage) => void;
+  rateLimiter?: RateLimiter;
+  googleOAuthClient?: GoogleOAuthClient;
+  checkDbHealth?: () => Promise<boolean>;
+  version?: string;
+}
+
+const STATIC_MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.webp': 'image/webp',
+  '.avif': 'image/avif',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.txt': 'text/plain; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+};
+
+function getStaticMimeType(filePath: string): string {
+  const ext = path.extname(filePath).toLowerCase();
+  return STATIC_MIME_TYPES[ext] ?? 'application/octet-stream';
+}
+
+export function createApp(deps: AppDependencies) {
+  const { db, pool, env, storage } = deps;
+  const version = deps.version ?? APP_VERSION;
+  const email = deps.email ?? createEmailTransport(env, deps.onDevEmail);
+  const rateLimiter = deps.rateLimiter ?? createRateLimiter();
+  const googleOAuthClient =
+    deps.googleOAuthClient ?? createDefaultGoogleOAuthClient();
+  const checkDbHealth =
+    deps.checkDbHealth ??
+    (async () => {
+      try {
+        await pool.query('SELECT 1');
+        return true;
+      } catch {
+        return false;
+      }
+    });
+
+  const app = new Hono<AppEnv>();
+
+  // Global error handler returning canonical error envelope
+  app.onError((err, c) => {
+    if (err instanceof AppError) {
+      if (err.headers) {
+        for (const [k, v] of Object.entries(err.headers)) {
+          c.header(k, v);
+        }
+      }
+      return c.json(
+        createErrorEnvelope(err.code, err.message, err.details),
+        err.status,
+      );
+    }
+
+    if (err instanceof ZodError) {
+      return c.json(
+        createErrorEnvelope(
+          'VALIDATION_ERROR',
+          'Validation failed',
+          err.flatten(),
+        ),
+        422,
+      );
+    }
+
+    if (err instanceof StoragePathError) {
+      return c.json(
+        createErrorEnvelope(err.code, err.message),
+        err.status as ContentfulStatusCode,
+      );
+    }
+
+    if (err instanceof StorageOperationError) {
+      return c.json(
+        createErrorEnvelope(err.code, err.message),
+        err.status as ContentfulStatusCode,
+      );
+    }
+
+    if (err instanceof HTTPException) {
+      const status = err.status as ContentfulStatusCode;
+      return c.json(
+        createErrorEnvelope(
+          status === 404 ? 'NOT_FOUND' : 'BAD_REQUEST',
+          err.message || 'HTTP error',
+        ),
+        status,
+      );
+    }
+
+    console.error('[cairn:api] Unhandled error:', err);
+    return c.json(
+      createErrorEnvelope('INTERNAL_ERROR', 'Internal server error'),
+      500,
+    );
+  });
+
+  // Public CORS for Delivery API and Media Delivery
+  const publicCors = cors({
+    origin: '*',
+    allowMethods: ['GET', 'HEAD', 'OPTIONS'],
+    allowHeaders: ['Authorization', 'Content-Type', 'X-Cairn-Preview'],
+  });
+  app.use('/api/v1/*', publicCors);
+  app.use('/api/media/*', publicCors);
+
+  // 1. Health & Readiness
+  app.route('/', createHealthRoutes({ env, version, checkDbHealth }));
+
+  // 2. Auth routes
+  app.route(
+    '/api/auth',
+    createAuthRoutes({ db, env, email, rateLimiter, googleOAuthClient }),
+  );
+
+  // 3. Public routes (multi-tenant onboarding & space invites)
+  app.route(
+    '/api/public',
+    createPublicSpaceRequestRoutes({ db, env, rateLimiter }),
+  );
+  app.route('/api/invites', createInvitePublicRoutes({ db, env }));
+
+  // 4. Super-Admin routes (/api/admin/super/*)
+  app.route('/api/admin/super', createSuperAdminRoutes({ db, env, email }));
+
+  // 5. Space-scoped Admin routes (/api/admin/spaces/:space/*)
+  // Canonical chain: requireAuth -> csrfProtection -> resolveSpace -> route capability checks
+  // In Hono v4, '/api/admin/spaces/:space/*' matches both exact '/api/admin/spaces/:space' and subpaths.
+  app.use('/api/admin/spaces/:space/*', requireAuth(db, env));
+  app.use('/api/admin/spaces/:space/*', csrfProtection(env));
+  app.use('/api/admin/spaces/:space/*', resolveSpace(db));
+
+  app.route(
+    '/api/admin/spaces/:space',
+    createSpaceAdminRoutes({ db, env, email }),
+  );
+  app.route(
+    '/api/admin/spaces/:space/assets',
+    createAssetAdminRoutes({ db, env, storage }),
+  );
+
+  // 6. Public Media delivery & on-the-fly sharp transforms
+  app.route('/api/media', createMediaRoutes({ db, storage }));
+
+  // 7. Explicit JSON 404 catch-all for unknown /api/* routes (MUST precede SPA fallback)
+  app.all('/api/*', (c) => {
+    return c.json(
+      createErrorEnvelope(
+        'NOT_FOUND',
+        `API route not found: ${c.req.method} ${c.req.path}`,
+      ),
+      404,
+    );
+  });
+  app.all('/api', (c) => {
+    return c.json(
+      createErrorEnvelope('NOT_FOUND', 'API route not found: /api'),
+      404,
+    );
+  });
+
+  // 8. Static Admin Studio SPA serving when ADMIN_DIST_DIR has index.html
+  const adminDistRoot = env.ADMIN_DIST_DIR
+    ? path.resolve(env.ADMIN_DIST_DIR)
+    : null;
+  const spaIndexPath = adminDistRoot
+    ? path.join(adminDistRoot, 'index.html')
+    : null;
+  const hasSpaBundle = Boolean(spaIndexPath && fs.existsSync(spaIndexPath));
+
+  if (hasSpaBundle && adminDistRoot && spaIndexPath) {
+    const rootPrefix = adminDistRoot.endsWith(path.sep)
+      ? adminDistRoot
+      : adminDistRoot + path.sep;
+
+    app.on(['GET', 'HEAD'], '*', async (c) => {
+      const reqPath = c.req.path;
+      let decoded: string;
+      try {
+        decoded = decodeURIComponent(reqPath);
+      } catch {
+        return c.json(createErrorEnvelope('BAD_REQUEST', 'Malformed URL'), 400);
+      }
+
+      if (decoded.includes('\0') || decoded.includes('\\')) {
+        return c.json(createErrorEnvelope('BAD_REQUEST', 'Invalid path'), 400);
+      }
+
+      const relPath = decoded.replace(/^\/+/, '');
+      const segments = relPath ? relPath.split('/') : [];
+      const hasForbiddenSegment = segments.some(
+        (seg) => seg === '..' || seg === '.' || seg.startsWith('.'),
+      );
+
+      let realDistRoot: string;
+      try {
+        realDistRoot = await fsp.realpath(adminDistRoot);
+      } catch {
+        return c.json(
+          createErrorEnvelope('NOT_FOUND', 'Admin Studio bundle not available'),
+          404,
+        );
+      }
+      const realRootPrefix = realDistRoot.endsWith(path.sep)
+        ? realDistRoot
+        : realDistRoot + path.sep;
+
+      if (!hasForbiddenSegment && relPath.length > 0) {
+        const candidate = path.resolve(adminDistRoot, relPath);
+        if (candidate.startsWith(rootPrefix)) {
+          try {
+            const realCandidate = await fsp.realpath(candidate);
+            if (realCandidate.startsWith(realRootPrefix)) {
+              const stat = await fsp.stat(realCandidate);
+              if (stat.isFile()) {
+                const isImmutableAsset =
+                  relPath.startsWith('assets/') && !relPath.endsWith('.html');
+                const cacheControl = isImmutableAsset
+                  ? 'public, max-age=31536000, immutable'
+                  : 'no-cache';
+                const body =
+                  c.req.method === 'HEAD'
+                    ? null
+                    : await fsp.readFile(realCandidate);
+                return new Response(body ? new Uint8Array(body) : null, {
+                  status: 200,
+                  headers: {
+                    'Content-Type': getStaticMimeType(realCandidate),
+                    'Content-Length': String(stat.size),
+                    'Cache-Control': cacheControl,
+                    'X-Content-Type-Options': 'nosniff',
+                  },
+                });
+              }
+            }
+          } catch {
+            // Fall through to SPA index.html
+          }
+        }
+      }
+
+      let realIndex: string;
+      try {
+        realIndex = await fsp.realpath(spaIndexPath);
+      } catch {
+        return c.json(
+          createErrorEnvelope('NOT_FOUND', 'Admin Studio index not found'),
+          404,
+        );
+      }
+      if (!realIndex.startsWith(realRootPrefix)) {
+        return c.json(
+          createErrorEnvelope('FORBIDDEN', 'Invalid Admin Studio bundle path'),
+          403,
+        );
+      }
+
+      const indexBuf = await fsp.readFile(realIndex);
+      return new Response(
+        c.req.method === 'HEAD' ? null : new Uint8Array(indexBuf),
+        {
+          status: 200,
+          headers: {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': String(indexBuf.byteLength),
+            'Cache-Control': 'no-cache',
+            'X-Content-Type-Options': 'nosniff',
+          },
+        },
+      );
+    });
+  } else {
+    app.get('/', (c) => {
+      return c.json({
+        name: 'Cairn CMS API',
+        mode: env.CAIRN_MODE,
+        version,
+        health: '/healthz',
+      });
+    });
+
+    app.notFound((c) => {
+      return c.json(
+        createErrorEnvelope(
+          'NOT_FOUND',
+          `Route not found: ${c.req.method} ${c.req.path}`,
+        ),
+        404,
+      );
+    });
+  }
+
+  return app;
+}
