@@ -46,30 +46,71 @@ import { getClientIp, type RateLimiter } from '../auth/rate-limit.js';
 import { requireAuth } from '../auth/rbac.js';
 import { getUserSpaces } from '../tenancy/bootstrap.js';
 import { AppError, parseJsonBody } from '../errors.js';
+import { noNulBytes } from '../utils/request-validation.js';
 
 export const CAIRN_SETUP_LOCK_ID = 742019382;
 
 const setupSchema = z.object({
-  name: z.string().trim().min(1).max(120),
-  email: z.string().trim().email(),
-  password: z.string().min(8).max(128),
-  spaceName: z.string().trim().min(2).max(140).optional(),
+  name: z
+    .string()
+    .trim()
+    .min(1)
+    .max(120)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
+  password: z
+    .string()
+    .min(8)
+    .max(128)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
+  spaceName: z
+    .string()
+    .trim()
+    .min(2)
+    .max(140)
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional(),
   spaceSlug: spaceSlugSchema.optional(),
-  charityNumber: z.string().trim().max(64).optional(),
+  charityNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional(),
   regulator: charityRegulatorSchema.optional(),
 });
 
 const loginSchema = z.object({
-  email: z.string().trim().email(),
-  password: z.string().min(1).max(128),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
+  password: z
+    .string()
+    .min(1)
+    .max(128)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
 });
 
 const magicLinkRequestSchema = z.object({
-  email: z.string().trim().email(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
 });
 
 const magicLinkVerifySchema = z.object({
-  token: z.string().min(1).max(256),
+  token: z
+    .string()
+    .min(1)
+    .max(256)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
 });
 
 export function createAuthRoutes(deps: {
@@ -245,7 +286,7 @@ export function createAuthRoutes(deps: {
   app.post('/login', async (c) => {
     assertOriginAllowedIfPresent(c, env);
 
-    const ip = getClientIp(c);
+    const ip = getClientIp(c, env.TRUST_PROXY_HOPS);
     const ipKey = `login:ip:${ip}`;
     rateLimiter.assertNotLimited(ipKey, 20);
 
@@ -317,7 +358,7 @@ export function createAuthRoutes(deps: {
       );
     }
 
-    const ip = getClientIp(c);
+    const ip = getClientIp(c, env.TRUST_PROXY_HOPS);
     rateLimiter.assertAllowed(`magic:ip:${ip}`, 10, 15 * 60 * 1000);
 
     const body = await parseJsonBody(c, magicLinkRequestSchema);

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import {
   CHARITY_REGULATORS,
   LOCALE_PRESETS,
@@ -69,16 +69,71 @@ export function SettingsPage() {
   const [busyAction, setBusyAction] = useState(false);
 
   const idPrefix = useId();
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentSpace = useCallback(
+    (targetSpace: string) => mountedRef.current && activeSpaceRef.current === targetSpace,
+    [],
+  );
+
+  const resetSpaceState = useCallback(() => {
+    setSpace(null);
+    setStats(null);
+    setMembers([]);
+    setInvites([]);
+    setName('');
+    setRegulator('');
+    setCharityNumber('');
+    setPreviewUrl('');
+    setLocales(['en-GB']);
+    setDefaultLocale('en-GB');
+    setCustomLocale('');
+    setCustomLocaleError(null);
+    setSavingSpace(false);
+    setSpaceError(null);
+    setSpaceNotice(null);
+    setFieldErrors({});
+    setInviteEmail('');
+    setInviteRole('editor');
+    setInviteExpiry(7);
+    setCreatingInvite(false);
+    setTeamError(null);
+    setRevealedInviteUrl(null);
+    setRemovingMember(null);
+    setRevokingInvite(null);
+    setBusyAction(false);
+  }, []);
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    resetSpaceState();
+    setLoadError(null);
+  }, [spaceSlug, resetSpaceState]);
 
   const loadAll = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const [spaceRes, statsRes] = await Promise.all([
-        apiFetch<{ space: SpaceRowDTO }>(`/api/admin/spaces/${encodeURIComponent(spaceSlug)}`),
-        apiFetch<SpaceStatsDTO>(`/api/admin/spaces/${encodeURIComponent(spaceSlug)}/stats`),
+        apiFetch<{ space: SpaceRowDTO }>(`/api/admin/spaces/${encodeURIComponent(targetSpace)}`),
+        apiFetch<SpaceStatsDTO>(`/api/admin/spaces/${encodeURIComponent(targetSpace)}/stats`),
       ]);
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
       const sp = spaceRes.space;
       setSpace(sp);
       setStats(statsRes);
@@ -93,12 +148,15 @@ export function SettingsPage() {
       if (canManageMembers) {
         const [membersRes, invitesRes] = await Promise.all([
           apiFetch<{ items: SpaceMemberDTO[] }>(
-            `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/members`,
+            `/api/admin/spaces/${encodeURIComponent(targetSpace)}/members`,
           ),
           apiFetch<{ items: SpaceInviteDTO[] }>(
-            `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/invites`,
+            `/api/admin/spaces/${encodeURIComponent(targetSpace)}/invites`,
           ),
         ]);
+        if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+          return;
+        }
         setMembers(membersRes.items);
         setInvites(invitesRes.items);
       } else {
@@ -106,11 +164,17 @@ export function SettingsPage() {
         setInvites([]);
       }
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
+      resetSpaceState();
       setLoadError(err instanceof Error ? err.message : 'Unable to load space settings.');
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug, canManageMembers]);
+  }, [spaceSlug, canManageMembers, resetSpaceState, isCurrentSpace]);
 
   useEffect(() => {
     void loadAll();
@@ -141,6 +205,10 @@ export function SettingsPage() {
 
   const handleSaveSpace = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetSpace = spaceSlug;
+    if (!targetSpace || !space || space.slug !== targetSpace) {
+      return;
+    }
     setSpaceError(null);
     setSpaceNotice(null);
     setFieldErrors({});
@@ -160,7 +228,7 @@ export function SettingsPage() {
     setSavingSpace(true);
     try {
       const res = await apiFetch<{ space: SpaceRowDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}`,
         {
           method: 'PATCH',
           body: {
@@ -173,13 +241,22 @@ export function SettingsPage() {
           },
         },
       );
+      if (!isCurrentSpace(targetSpace)) {
+        return;
+      }
       setSpace(res.space);
       setLocales(res.space.locales);
       setDefaultLocale(res.space.defaultLocale);
-      await refresh(spaceSlug);
+      await refresh();
+      if (!isCurrentSpace(targetSpace)) {
+        return;
+      }
       setSpaceNotice('Space settings saved.');
       announce('Space settings saved');
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) {
+        return;
+      }
       if (err instanceof StudioApiError) {
         setSpaceError(err.message);
         setFieldErrors(extractFieldErrors(err));
@@ -187,46 +264,60 @@ export function SettingsPage() {
         setSpaceError('Failed to save space settings.');
       }
     } finally {
-      setSavingSpace(false);
+      if (isCurrentSpace(targetSpace)) {
+        setSavingSpace(false);
+      }
     }
   };
 
   const handleRoleChange = async (userId: string, nextRole: SpaceRole) => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
     setTeamError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/members/${encodeURIComponent(userId)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/members/${encodeURIComponent(userId)}`,
         { method: 'PATCH', body: { role: nextRole } },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       setMembers((prev) => prev.map((m) => (m.userId === userId ? { ...m, role: nextRole } : m)));
       announce('Member role updated');
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setTeamError(err instanceof StudioApiError ? err.message : 'Unable to update member role.');
     }
   };
 
   const handleRemoveMember = async () => {
-    if (!removingMember) return;
+    const targetSpace = spaceSlug;
+    const targetMember = removingMember;
+    if (!targetSpace || !targetMember) return;
     setBusyAction(true);
     setTeamError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/members/${encodeURIComponent(removingMember.userId)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/members/${encodeURIComponent(targetMember.userId)}`,
         { method: 'DELETE' },
       );
-      setMembers((prev) => prev.filter((m) => m.userId !== removingMember.userId));
-      announce(`Removed ${removingMember.name}`);
+      if (!isCurrentSpace(targetSpace)) return;
+      setMembers((prev) => prev.filter((m) => m.userId !== targetMember.userId));
+      announce(`Removed ${targetMember.name}`);
       setRemovingMember(null);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setTeamError(err instanceof StudioApiError ? err.message : 'Unable to remove member.');
       setRemovingMember(null);
     } finally {
-      setBusyAction(false);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyAction(false);
+      }
     }
   };
 
   const handleCreateInvite = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
     setTeamError(null);
     setCreatingInvite(true);
     try {
@@ -234,7 +325,7 @@ export function SettingsPage() {
         invite: SpaceInviteDTO;
         token: string;
         inviteUrl: string;
-      }>(`/api/admin/spaces/${encodeURIComponent(spaceSlug)}/invites`, {
+      }>(`/api/admin/spaces/${encodeURIComponent(targetSpace)}/invites`, {
         method: 'POST',
         body: {
           email: inviteEmail.trim() || null,
@@ -242,34 +333,44 @@ export function SettingsPage() {
           expiresInDays: inviteExpiry,
         },
       });
+      if (!isCurrentSpace(targetSpace)) return;
       setInvites((prev) => [res.invite, ...prev]);
       setInviteEmail('');
       setRevealedInviteUrl(res.inviteUrl);
       announce('Invitation link created');
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setTeamError(err instanceof StudioApiError ? err.message : 'Unable to create invitation.');
     } finally {
-      setCreatingInvite(false);
+      if (isCurrentSpace(targetSpace)) {
+        setCreatingInvite(false);
+      }
     }
   };
 
   const handleRevokeInvite = async () => {
-    if (!revokingInvite) return;
+    const targetSpace = spaceSlug;
+    const targetInvite = revokingInvite;
+    if (!targetSpace || !targetInvite) return;
     setBusyAction(true);
     setTeamError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/invites/${encodeURIComponent(revokingInvite.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/invites/${encodeURIComponent(targetInvite.id)}`,
         { method: 'DELETE' },
       );
-      setInvites((prev) => prev.filter((i) => i.id !== revokingInvite.id));
+      if (!isCurrentSpace(targetSpace)) return;
+      setInvites((prev) => prev.filter((i) => i.id !== targetInvite.id));
       announce('Invitation revoked');
       setRevokingInvite(null);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setTeamError(err instanceof StudioApiError ? err.message : 'Unable to revoke invitation.');
       setRevokingInvite(null);
     } finally {
-      setBusyAction(false);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyAction(false);
+      }
     }
   };
 

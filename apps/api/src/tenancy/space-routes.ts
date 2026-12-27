@@ -26,16 +26,30 @@ import {
 import { generateSecureToken, sha256Hex } from '../auth/session.js';
 import { getSpaceUsageStats } from './quotas.js';
 import { AppError, parseJsonBody } from '../errors.js';
+import { noNulBytes } from '../utils/request-validation.js';
 
 const patchSpaceSettingsSchema = z
   .object({
-    name: z.string().trim().min(2).max(140).optional(),
-    charityNumber: z.string().trim().max(64).optional().nullable(),
+    name: z
+      .string()
+      .trim()
+      .min(2)
+      .max(140)
+      .refine(noNulBytes, 'Must not contain NUL bytes')
+      .optional(),
+    charityNumber: z
+      .string()
+      .trim()
+      .max(64)
+      .refine(noNulBytes, 'Must not contain NUL bytes')
+      .optional()
+      .nullable(),
     regulator: charityRegulatorSchema.optional().nullable(),
     previewUrl: z
       .string()
       .trim()
       .url()
+      .refine(noNulBytes, 'Must not contain NUL bytes')
       .refine((v) => v.startsWith('http://') || v.startsWith('https://'), {
         message: 'Preview URL must use http:// or https://',
       })
@@ -51,7 +65,13 @@ const patchMemberRoleSchema = z.object({
 });
 
 const createInviteSchema = z.object({
-  email: z.string().trim().email().optional().nullable(),
+  email: z
+    .string()
+    .trim()
+    .email()
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional()
+    .nullable(),
   role: spaceRoleSchema,
   expiresInDays: z.number().int().min(1).max(30).default(7),
 });

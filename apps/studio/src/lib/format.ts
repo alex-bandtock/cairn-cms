@@ -128,12 +128,27 @@ export function isSafeExternalUrl(raw: string | null | undefined): boolean {
 }
 
 export function isSafeRedirectPath(raw: string | null | undefined): string {
-  if (!raw) return '/';
-  const trimmed = raw.trim();
-  if (!trimmed.startsWith('/') || trimmed.startsWith('//') || trimmed.includes('\\')) {
+  if (!raw || typeof raw !== 'string') return '/';
+  if (/[\x00-\x1f\x7f\\]/.test(raw)) {
     return '/';
   }
-  return trimmed;
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith('/') || trimmed.startsWith('//')) {
+    return '/';
+  }
+  try {
+    const parsed = new URL(trimmed, 'http://cairn.local');
+    if (
+      parsed.origin !== 'http://cairn.local' ||
+      !parsed.pathname.startsWith('/') ||
+      parsed.pathname.startsWith('//')
+    ) {
+      return '/';
+    }
+    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+  } catch {
+    return '/';
+  }
 }
 
 export function mimeMatchesAllowed(mimeType: string, allowed?: readonly string[]): boolean {

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { slugifyEntrySlug, type RichTextDocument } from '@cairn-cms/shared';
 import { AltTextAuditBanner } from '../components/AltTextAuditBanner';
@@ -77,6 +77,7 @@ export function EntryEditorPage() {
   const [notice, setNotice] = useState<string | null>(null);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const [jsonSyntaxErrors, setJsonSyntaxErrors] = useState<Record<string, boolean>>({});
+  const [formSyncSeq, setFormSyncSeq] = useState(0);
 
   const handleJsonErrorChange = useCallback((fieldKey: string, hasError: boolean) => {
     setJsonSyntaxErrors((prev) => {
@@ -108,6 +109,60 @@ export function EntryEditorPage() {
   const schedPubId = useId();
   const schedUnpubId = useId();
 
+  const routeTargetKey = `${spaceSlug}::${typeSlug}::${isNew ? '__new__' : (entryId ?? '')}`;
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const routeTargetKeyRef = useRef(routeTargetKey);
+  routeTargetKeyRef.current = routeTargetKey;
+  const loadSeqRef = useRef(0);
+  const skipNextRouteLoadKeyRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentTarget = useCallback(
+    (targetSpace: string, targetKey: string, altTargetKey?: string) =>
+      mountedRef.current &&
+      activeSpaceRef.current === targetSpace &&
+      (routeTargetKeyRef.current === targetKey ||
+        (altTargetKey !== undefined && routeTargetKeyRef.current === altTargetKey)),
+    [],
+  );
+
+  const resetEditorState = useCallback((nextIsNew: boolean) => {
+    setContentType(null);
+    setEntry(null);
+    setRevisions([]);
+    setFormFields({});
+    setOriginalFields({});
+    setDirty(false);
+    setSlugManual(!nextIsNew);
+    setChangeSummary('');
+    setAssetsById({});
+    setEntriesById({});
+    setServerWcagViolations([]);
+    setBusyAction(null);
+    setError(null);
+    setNotice(null);
+    setFieldErrors({});
+    setJsonSyntaxErrors({});
+    setFormSyncSeq((s) => s + 1);
+    setScheduleOpen(false);
+    setSchedPublish('');
+    setSchedUnpublish('');
+    setSchedError(null);
+    setArchiveOpen(false);
+    setDeleteOpen(false);
+    setPreviewRevision(null);
+    setRollbackRevision(null);
+    setRollbackPublish(false);
+  }, []);
+
   useEffect(() => {
     if (!spaceLocales.includes(activeLocale)) {
       setActiveLocale(defaultLocale);
@@ -115,20 +170,32 @@ export function EntryEditorPage() {
   }, [spaceLocales, activeLocale, defaultLocale]);
 
   const hydrateLinks = useCallback(
-    async (ct: ContentTypeDTO, fieldsObj: Record<string, unknown>) => {
-      if (!spaceSlug) return;
+    async (
+      ct: ContentTypeDTO,
+      fieldsObj: Record<string, unknown>,
+      targetSpace: string,
+      targetKey: string,
+      seq?: number,
+    ) => {
+      if (!targetSpace) return;
       const { assetIds, entryIds } = extractLinkedIds(ct.fields, fieldsObj);
 
       if (assetIds.length > 0) {
         const fetched = await Promise.all(
           assetIds.map((id) =>
             apiFetch<{ asset: AssetDTO }>(
-              `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets/${encodeURIComponent(id)}`,
+              `/api/admin/spaces/${encodeURIComponent(targetSpace)}/assets/${encodeURIComponent(id)}`,
             )
               .then((r) => r.asset)
               .catch(() => null),
           ),
         );
+        if (
+          !isCurrentTarget(targetSpace, targetKey) ||
+          (seq !== undefined && loadSeqRef.current !== seq)
+        ) {
+          return;
+        }
         const map: Record<string, AssetDTO> = {};
         for (const a of fetched) {
           if (a) map[a.id] = a;
@@ -142,12 +209,18 @@ export function EntryEditorPage() {
         const fetched = await Promise.all(
           entryIds.map((id) =>
             apiFetch<{ entry: AdminEntryDTO }>(
-              `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(id)}`,
+              `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(id)}`,
             )
               .then((r) => r.entry)
               .catch(() => null),
           ),
         );
+        if (
+          !isCurrentTarget(targetSpace, targetKey) ||
+          (seq !== undefined && loadSeqRef.current !== seq)
+        ) {
+          return;
+        }
         const map: Record<string, AdminEntryDTO> = {};
         for (const e of fetched) {
           if (e) map[e.id] = e;
@@ -157,26 +230,36 @@ export function EntryEditorPage() {
         }
       }
     },
-    [spaceSlug],
+    [isCurrentTarget],
   );
 
   const loadRevisions = useCallback(
-    async (id: string) => {
-      if (!spaceSlug) return;
+    async (id: string, targetSpace: string, targetKey: string, altTargetKey?: string) => {
+      if (!targetSpace) return;
       try {
         const res = await apiFetch<{ items: EntryRevisionDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(id)}/revisions`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(id)}/revisions`,
         );
+        if (!isCurrentTarget(targetSpace, targetKey, altTargetKey)) return;
         setRevisions(res.items);
       } catch {
         // non-blocking
       }
     },
-    [spaceSlug],
+    [isCurrentTarget],
   );
 
   const loadAll = useCallback(async () => {
-    if (!spaceSlug || !typeSlug) return;
+    const targetSpace = spaceSlug;
+    const targetTypeSlug = typeSlug;
+    const targetEntryId = entryId;
+    const targetIsNew = isNew;
+    const targetKey = routeTargetKey;
+    if (!targetSpace || !targetTypeSlug) return;
+    const seq = ++loadSeqRef.current;
+    const isCurrentLoad = () =>
+      loadSeqRef.current === seq && isCurrentTarget(targetSpace, targetKey);
+
     setLoading(true);
     setError(null);
     setFieldErrors({});
@@ -185,47 +268,80 @@ export function EntryEditorPage() {
 
     try {
       const ctRes = await apiFetch<{ contentType: ContentTypeDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types/${encodeURIComponent(typeSlug)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types/${encodeURIComponent(targetTypeSlug)}`,
       );
+      if (!isCurrentLoad()) return;
       const ct = ctRes.contentType;
-      setContentType(ct);
 
-      if (isNew) {
+      if (targetIsNew) {
         const initial = buildInitialEntryFields(ct.fields, defaultLocale);
+        setContentType(ct);
         setEntry(null);
         setFormFields(initial);
         setOriginalFields({});
+        setJsonSyntaxErrors({});
+        setFormSyncSeq((s) => s + 1);
         setRevisions([]);
         setDirty(false);
         setSlugManual(false);
-      } else if (entryId) {
+      } else if (targetEntryId) {
         const [entryRes, revRes] = await Promise.all([
           apiFetch<{ entry: AdminEntryDTO }>(
-            `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entryId)}`,
+            `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntryId)}`,
           ),
           apiFetch<{ items: EntryRevisionDTO[] }>(
-            `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entryId)}/revisions`,
+            `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntryId)}/revisions`,
           ).catch(() => ({ items: [] })),
         ]);
+        if (!isCurrentLoad()) return;
         const loaded = entryRes.entry;
+        setContentType(ct);
         setEntry(loaded);
         setFormFields(structuredClone(loaded.fields));
         setOriginalFields(structuredClone(loaded.fields));
+        setJsonSyntaxErrors({});
+        setFormSyncSeq((s) => s + 1);
         setRevisions(revRes.items);
         setDirty(false);
         setSlugManual(true);
-        void hydrateLinks(ct, loaded.fields);
+        void hydrateLinks(ct, loaded.fields, targetSpace, targetKey, seq);
       }
     } catch (err) {
+      if (!isCurrentLoad()) return;
+      resetEditorState(targetIsNew);
       setError(err instanceof Error ? err.message : 'Unable to load entry.');
     } finally {
-      setLoading(false);
+      if (isCurrentLoad()) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug, typeSlug, isNew, entryId, defaultLocale, hydrateLinks]);
+  }, [
+    spaceSlug,
+    typeSlug,
+    isNew,
+    entryId,
+    routeTargetKey,
+    defaultLocale,
+    hydrateLinks,
+    isCurrentTarget,
+    resetEditorState,
+  ]);
 
   useEffect(() => {
-    void loadAll();
-  }, [loadAll]);
+    if (skipNextRouteLoadKeyRef.current === routeTargetKey) {
+      skipNextRouteLoadKeyRef.current = null;
+      return;
+    }
+    skipNextRouteLoadKeyRef.current = null;
+    loadSeqRef.current += 1;
+    resetEditorState(isNew);
+    if (spaceSlug && typeSlug) {
+      setLoading(true);
+      void loadAll();
+    } else {
+      setLoading(false);
+    }
+  }, [routeTargetKey, isNew, spaceSlug, typeSlug, resetEditorState, loadAll]);
 
   const handleFieldChange = (fieldId: string, nextValue: unknown) => {
     if (!contentType) return;
@@ -250,8 +366,20 @@ export function EntryEditorPage() {
     setNotice(null);
   };
 
-  const saveEntry = async (): Promise<AdminEntryDTO | null> => {
-    if (!contentType || !spaceSlug) return null;
+  const saveEntry = async (
+    targetSpace: string,
+    targetKey: string,
+    options?: { deferNavigate?: boolean },
+  ): Promise<AdminEntryDTO | null> => {
+    if (!contentType || !targetSpace) return null;
+    if (contentType.spaceId && activeSpace?.id && contentType.spaceId !== activeSpace.id) {
+      return null;
+    }
+    if (!isNew) {
+      if (!entry || !entryId || entry.id !== entryId) return null;
+      if (entry.spaceId && activeSpace?.id && entry.spaceId !== activeSpace.id) return null;
+    }
+
     setError(null);
     setNotice(null);
     setFieldErrors({});
@@ -267,33 +395,43 @@ export function EntryEditorPage() {
     const summary = changeSummary.trim();
 
     if (isNew) {
+      const targetCtApiId = contentType.apiId;
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries`,
         {
           method: 'POST',
           body: {
-            contentType: contentType.apiId,
+            contentType: targetCtApiId,
             fields: payloadFields,
             ...(summary ? { changeSummary: summary } : {}),
           },
         },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return null;
+      loadSeqRef.current += 1;
+      const postSaveKey = `${targetSpace}::${targetCtApiId}::${res.entry.id}`;
       setEntry(res.entry);
       setFormFields(structuredClone(res.entry.fields));
       setOriginalFields(structuredClone(res.entry.fields));
+      setJsonSyntaxErrors({});
+      setFormSyncSeq((s) => s + 1);
       setDirty(false);
+      setSlugManual(true);
       setChangeSummary('');
-      navigate(
-        `/entries/${encodeURIComponent(contentType.apiId)}/${encodeURIComponent(res.entry.id)}`,
-        { replace: true },
-      );
-      void loadRevisions(res.entry.id);
+      if (!options?.deferNavigate) {
+        skipNextRouteLoadKeyRef.current = postSaveKey;
+        navigate(
+          `/entries/${encodeURIComponent(targetCtApiId)}/${encodeURIComponent(res.entry.id)}`,
+          { replace: true },
+        );
+        void loadRevisions(res.entry.id, targetSpace, targetKey, postSaveKey);
+      }
       return res.entry;
     }
 
     if (!entry) return null;
     const res = await apiFetch<{ entry: AdminEntryDTO }>(
-      `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}`,
+      `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(entry.id)}`,
       {
         method: 'PATCH',
         body: {
@@ -302,12 +440,18 @@ export function EntryEditorPage() {
         },
       },
     );
+    if (!isCurrentTarget(targetSpace, targetKey)) return null;
+    loadSeqRef.current += 1;
     setEntry(res.entry);
     setFormFields(structuredClone(res.entry.fields));
     setOriginalFields(structuredClone(res.entry.fields));
+    setJsonSyntaxErrors({});
+    setFormSyncSeq((s) => s + 1);
     setDirty(false);
     setChangeSummary('');
-    void loadRevisions(res.entry.id);
+    if (!options?.deferNavigate) {
+      void loadRevisions(res.entry.id, targetSpace, targetKey);
+    }
     return res.entry;
   };
 
@@ -317,6 +461,11 @@ export function EntryEditorPage() {
       .map((k) => contentType?.fields.find((f) => f.id === k)?.name ?? k);
 
   const handleSaveDraft = async () => {
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    if (!targetSpace || !contentType) return;
+    if (!isNew && (!entry || !entryId || entry.id !== entryId)) return;
+
     const invalidJson = getInvalidJsonFieldNames();
     if (invalidJson.length > 0) {
       setNotice(null);
@@ -324,14 +473,19 @@ export function EntryEditorPage() {
       return;
     }
 
+    const targetCtApiId = contentType.apiId;
+    let postSaveKey: string | undefined;
     setBusyAction('save');
     try {
-      const saved = await saveEntry();
+      const saved = await saveEntry(targetSpace, targetKey);
       if (saved) {
+        postSaveKey = `${targetSpace}::${targetCtApiId}::${saved.id}`;
+        if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
         setNotice(`Draft saved (v${saved.version}).`);
         announce(`Draft saved version ${saved.version}`);
       }
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
       if (err instanceof StudioApiError) {
         setError(err.message);
         setFieldErrors(extractFieldErrors(err));
@@ -339,11 +493,18 @@ export function EntryEditorPage() {
         setError('Unable to save entry.');
       }
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey, postSaveKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
   const handlePublish = async () => {
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    if (!targetSpace || !contentType) return;
+    if (!isNew && (!entry || !entryId || entry.id !== entryId)) return;
+
     const invalidJson = getInvalidJsonFieldNames();
     if (invalidJson.length > 0) {
       setNotice(null);
@@ -351,6 +512,11 @@ export function EntryEditorPage() {
       return;
     }
 
+    const targetCtApiId = contentType.apiId;
+    const wasNew = isNew;
+    let postSaveKey: string | undefined;
+    let createdEntry: AdminEntryDTO | null = null;
+    let savedEntry: AdminEntryDTO | null = null;
     setBusyAction('publish');
     setError(null);
     setNotice(null);
@@ -358,29 +524,49 @@ export function EntryEditorPage() {
 
     try {
       let targetEntry = entry;
-      if ((isNew || dirty) && canWrite && entry?.status !== 'archived') {
-        targetEntry = await saveEntry();
+      if ((wasNew || dirty) && canWrite && entry?.status !== 'archived') {
+        targetEntry = await saveEntry(targetSpace, targetKey, { deferNavigate: true });
+        if (targetEntry) {
+          savedEntry = targetEntry;
+          if (wasNew) {
+            createdEntry = targetEntry;
+          }
+        }
       }
       if (!targetEntry) return;
+      postSaveKey = `${targetSpace}::${targetCtApiId}::${targetEntry.id}`;
+      if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
 
       const summary = changeSummary.trim();
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(targetEntry.id)}/publish`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}/publish`,
         {
           method: 'POST',
           body: summary ? { changeSummary: summary } : {},
         },
       );
+      if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
+      loadSeqRef.current += 1;
       setEntry(res.entry);
       setFormFields(structuredClone(res.entry.fields));
       setOriginalFields(structuredClone(res.entry.fields));
+      setJsonSyntaxErrors({});
+      setFormSyncSeq((s) => s + 1);
       setDirty(false);
       setChangeSummary('');
       setServerWcagViolations([]);
-      void loadRevisions(res.entry.id);
+      if (createdEntry) {
+        skipNextRouteLoadKeyRef.current = postSaveKey;
+        navigate(
+          `/entries/${encodeURIComponent(targetCtApiId)}/${encodeURIComponent(createdEntry.id)}`,
+          { replace: true },
+        );
+      }
+      void loadRevisions(res.entry.id, targetSpace, targetKey, postSaveKey);
       setNotice(`Published v${res.entry.publishedVersion ?? res.entry.version}.`);
       announce('Entry published successfully');
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
       if (err instanceof StudioApiError) {
         if (err.code === 'WCAG_ALT_TEXT_REQUIRED') {
           const violations = extractServerWcagViolations(err.details);
@@ -392,9 +578,12 @@ export function EntryEditorPage() {
           for (const v of violations) {
             if (!assetsById[v.assetId]) {
               apiFetch<{ asset: AssetDTO }>(
-                `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets/${encodeURIComponent(v.assetId)}`,
+                `/api/admin/spaces/${encodeURIComponent(targetSpace)}/assets/${encodeURIComponent(v.assetId)}`,
               )
-                .then((r) => setAssetsById((prev) => ({ ...prev, [r.asset.id]: r.asset })))
+                .then((r) => {
+                  if (!isCurrentTarget(targetSpace, targetKey, postSaveKey)) return;
+                  setAssetsById((prev) => ({ ...prev, [r.asset.id]: r.asset }));
+                })
                 .catch(() => {});
             }
           }
@@ -405,70 +594,110 @@ export function EntryEditorPage() {
       } else {
         setError('Unable to publish entry.');
       }
+      if (createdEntry && postSaveKey) {
+        skipNextRouteLoadKeyRef.current = postSaveKey;
+        navigate(
+          `/entries/${encodeURIComponent(targetCtApiId)}/${encodeURIComponent(createdEntry.id)}`,
+          { replace: true },
+        );
+      }
+      if (savedEntry) {
+        void loadRevisions(savedEntry.id, targetSpace, targetKey, postSaveKey);
+      }
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey, postSaveKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
   const handleUnpublish = async () => {
-    if (!entry) return;
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    const targetEntry = entry;
+    if (!targetSpace || !targetEntry || !entryId || targetEntry.id !== entryId) return;
+    if (targetEntry.spaceId && activeSpace?.id && targetEntry.spaceId !== activeSpace.id) return;
     setBusyAction('unpublish');
     setError(null);
     setNotice(null);
     try {
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}/unpublish`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}/unpublish`,
         { method: 'POST' },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
+      loadSeqRef.current += 1;
       setEntry(res.entry);
-      void loadRevisions(res.entry.id);
+      void loadRevisions(res.entry.id, targetSpace, targetKey);
       setNotice('Entry moved to draft.');
       announce('Entry unpublished and moved to draft');
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to unpublish entry.');
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
   const handleArchive = async () => {
-    if (!entry) return;
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    const targetEntry = entry;
+    if (!targetSpace || !targetEntry || !entryId || targetEntry.id !== entryId) return;
+    if (targetEntry.spaceId && activeSpace?.id && targetEntry.spaceId !== activeSpace.id) return;
     setBusyAction('archive');
     setError(null);
     try {
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}/archive`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}/archive`,
         { method: 'POST' },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
+      loadSeqRef.current += 1;
       setEntry(res.entry);
       setArchiveOpen(false);
-      void loadRevisions(res.entry.id);
+      void loadRevisions(res.entry.id, targetSpace, targetKey);
       setNotice('Entry archived.');
       announce('Entry archived');
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to archive entry.');
       setArchiveOpen(false);
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
   const handleDelete = async () => {
-    if (!entry) return;
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    const targetEntry = entry;
+    const targetTypeSlug = typeSlug;
+    if (!targetSpace || !targetEntry || !entryId || targetEntry.id !== entryId) return;
+    if (targetEntry.spaceId && activeSpace?.id && targetEntry.spaceId !== activeSpace.id) return;
     setBusyAction('delete');
     setError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}`,
         { method: 'DELETE' },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
+      loadSeqRef.current += 1;
       announce('Entry permanently deleted');
-      navigate(`/entries/${encodeURIComponent(typeSlug)}`, { replace: true });
+      navigate(`/entries/${encodeURIComponent(targetTypeSlug)}`, { replace: true });
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to delete entry.');
       setDeleteOpen(false);
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
@@ -481,7 +710,11 @@ export function EntryEditorPage() {
 
   const handleSaveSchedule = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!entry) return;
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    const targetEntry = entry;
+    if (!targetSpace || !targetEntry || !entryId || targetEntry.id !== entryId) return;
+    if (targetEntry.spaceId && activeSpace?.id && targetEntry.spaceId !== activeSpace.id) return;
     setSchedError(null);
 
     const pubIso = schedPublish ? datetimeLocalToIso(schedPublish) : null;
@@ -495,7 +728,7 @@ export function EntryEditorPage() {
     setBusyAction('schedule');
     try {
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}/schedule`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}/schedule`,
         {
           method: 'POST',
           body: {
@@ -504,46 +737,69 @@ export function EntryEditorPage() {
           },
         },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
+      loadSeqRef.current += 1;
       setEntry(res.entry);
       setScheduleOpen(false);
       setNotice('Publishing schedule updated.');
       announce('Publishing schedule updated');
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       setSchedError(err instanceof StudioApiError ? err.message : 'Unable to update schedule.');
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
   const handleRollback = async () => {
-    if (!entry || !rollbackRevision) return;
+    const targetSpace = spaceSlug;
+    const targetKey = routeTargetKey;
+    const targetEntry = entry;
+    const targetRevision = rollbackRevision;
+    const targetCt = contentType;
+    const shouldPublish = rollbackPublish;
+    if (!targetSpace || !targetEntry || !targetRevision || !entryId || targetEntry.id !== entryId) {
+      return;
+    }
+    if (targetEntry.spaceId && activeSpace?.id && targetEntry.spaceId !== activeSpace.id) return;
     setBusyAction('rollback');
     setError(null);
     try {
       const res = await apiFetch<{ entry: AdminEntryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries/${encodeURIComponent(entry.id)}/revisions/${rollbackRevision.version}/rollback`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries/${encodeURIComponent(targetEntry.id)}/revisions/${targetRevision.version}/rollback`,
         {
           method: 'POST',
-          body: { publish: rollbackPublish },
+          body: { publish: shouldPublish },
         },
       );
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
+      loadSeqRef.current += 1;
       setEntry(res.entry);
       setFormFields(structuredClone(res.entry.fields));
       setOriginalFields(structuredClone(res.entry.fields));
+      setJsonSyntaxErrors({});
+      setFieldErrors({});
+      setServerWcagViolations([]);
+      setFormSyncSeq((s) => s + 1);
       setDirty(false);
       setRollbackRevision(null);
       setRollbackPublish(false);
-      void loadRevisions(res.entry.id);
-      if (contentType) void hydrateLinks(contentType, res.entry.fields);
+      void loadRevisions(res.entry.id, targetSpace, targetKey);
+      if (targetCt) void hydrateLinks(targetCt, res.entry.fields, targetSpace, targetKey);
       setNotice(
-        `Rolled back to version ${rollbackRevision.version}${rollbackPublish ? ' and published' : ''}.`,
+        `Rolled back to version ${targetRevision.version}${shouldPublish ? ' and published' : ''}.`,
       );
-      announce(`Rolled back to version ${rollbackRevision.version}`);
+      announce(`Rolled back to version ${targetRevision.version}`);
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to rollback revision.');
       setRollbackRevision(null);
     } finally {
-      setBusyAction(null);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setBusyAction(null);
+      }
     }
   };
 
@@ -625,9 +881,26 @@ export function EntryEditorPage() {
           <div className="spinner" aria-hidden="true" />
           <p className="muted">Loading entry editor…</p>
         </div>
-      ) : !contentType ? (
+      ) : !contentType || (!isNew && (!entry || entry.id !== entryId)) ? (
         <div className="banner banner-danger" role="alert">
-          <div className="banner-content">{error || 'Content type not found.'}</div>
+          <div className="banner-content stack-sm">
+            <span>{error || (isNew ? 'Content type not found.' : 'Entry not found.')}</span>
+            <div className="row" style={{ gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void loadAll()}
+              >
+                Retry
+              </button>
+              <Link
+                to={`/entries/${encodeURIComponent(typeSlug)}`}
+                className="btn btn-secondary btn-sm"
+              >
+                Back to Entries
+              </Link>
+            </div>
+          </div>
         </div>
       ) : (
         <div className="stack">
@@ -815,6 +1088,7 @@ export function EntryEditorPage() {
                       defaultLocale={defaultLocale}
                       spaceSlug={spaceSlug}
                       entryId={entry?.id}
+                      syncSeq={formSyncSeq}
                       disabled={fieldsReadOnly}
                       canUploadAssets={canEditAssets}
                       assetsById={assetsById}

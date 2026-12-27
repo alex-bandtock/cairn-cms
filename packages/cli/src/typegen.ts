@@ -41,8 +41,14 @@ function validateContentTypesPayload(payload: unknown): ContentTypeInput[] | nul
     if (typeof (item as { apiId?: unknown }).apiId !== 'string') {
       return null;
     }
-    if (!Array.isArray((item as { fields?: unknown }).fields)) {
+    const fields = (item as { fields?: unknown }).fields;
+    if (!Array.isArray(fields)) {
       return null;
+    }
+    for (const field of fields) {
+      if (!field || typeof field !== 'object' || Array.isArray(field)) {
+        return null;
+      }
     }
   }
   return items as ContentTypeInput[];

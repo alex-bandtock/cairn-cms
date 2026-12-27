@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import {
   FIELD_TYPES,
@@ -82,22 +82,86 @@ export function ContentTypeEditorPage() {
   const [dirtyWarning, setDirtyWarning] = useState(false);
 
   const idPrefix = useId();
+  const routeTargetKey = `${spaceSlug}::${isNew ? '__new__' : (typeId ?? '')}`;
+
+  const [loadedTargetKey, setLoadedTargetKey] = useState<string | null>(null);
+
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const routeTargetKeyRef = useRef(routeTargetKey);
+  routeTargetKeyRef.current = routeTargetKey;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentTarget = useCallback(
+    (targetSpace: string, targetKey: string) =>
+      mountedRef.current &&
+      activeSpaceRef.current === targetSpace &&
+      routeTargetKeyRef.current === targetKey,
+    [],
+  );
+
+  const resetFormState = useCallback(() => {
+    setLoadedTargetKey(null);
+    setAllTypes([]);
+    setName('');
+    setApiId('');
+    setApiIdManual(false);
+    setDescription('');
+    setIsSingleton(false);
+    setDisplayField('');
+    setFields([]);
+    setSaving(false);
+    setError(null);
+    setNotice(null);
+    setFieldErrors({});
+    setEditingIndex(null);
+    setFieldDialogOpen(false);
+    setDraftField(makeEmptyField());
+    setDraftIdManual(false);
+    setDraftError(null);
+    setDraftDirty(false);
+    setDirtyWarning(false);
+  }, []);
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    resetFormState();
+    setLoading(Boolean(spaceSlug));
+  }, [routeTargetKey, spaceSlug, resetFormState]);
 
   const loadData = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    const targetTypeId = typeId;
+    const targetIsNew = isNew;
+    const targetKey = routeTargetKey;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
+    const isCurrentLoad = () =>
+      loadSeqRef.current === seq && isCurrentTarget(targetSpace, targetKey);
+
     setLoading(true);
     setError(null);
     try {
       const typesRes = await apiFetch<{ items: ContentTypeDTO[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types`,
       );
-      setAllTypes(typesRes.items);
+      if (!isCurrentLoad()) return;
 
-      if (!isNew && typeId) {
+      if (!targetIsNew && targetTypeId) {
         const res = await apiFetch<{ contentType: ContentTypeDTO }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types/${encodeURIComponent(typeId)}`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types/${encodeURIComponent(targetTypeId)}`,
         );
+        if (!isCurrentLoad()) return;
         const ct = res.contentType;
+        setAllTypes(typesRes.items);
         setName(ct.name);
         setApiId(ct.apiId);
         setApiIdManual(true);
@@ -105,13 +169,21 @@ export function ContentTypeEditorPage() {
         setIsSingleton(ct.isSingleton);
         setDisplayField(ct.displayField ?? '');
         setFields(ct.fields);
+        setLoadedTargetKey(targetKey);
+      } else {
+        setAllTypes(typesRes.items);
+        setLoadedTargetKey(targetKey);
       }
     } catch (err) {
+      if (!isCurrentLoad()) return;
+      resetFormState();
       setError(err instanceof Error ? err.message : 'Unable to load content type.');
     } finally {
-      setLoading(false);
+      if (isCurrentLoad()) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug, isNew, typeId]);
+  }, [spaceSlug, isNew, typeId, routeTargetKey, isCurrentTarget, resetFormState]);
 
   useEffect(() => {
     void loadData();
@@ -260,6 +332,16 @@ export function ContentTypeEditorPage() {
 
   const handleSaveContentType = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetSpace = spaceSlug;
+    const targetTypeId = typeId;
+    const targetIsNew = isNew;
+    const targetKey = routeTargetKey;
+
+    if (!targetSpace) return;
+    if (!targetIsNew && (!targetTypeId || loadedTargetKey !== targetKey)) {
+      return;
+    }
+
     setError(null);
     setNotice(null);
     setFieldErrors({});
@@ -268,7 +350,7 @@ export function ContentTypeEditorPage() {
       setError('Content type display name is required.');
       return;
     }
-    if (isNew && !/^[a-z][a-z0-9_]{1,63}$/.test(apiId.trim())) {
+    if (targetIsNew && !/^[a-z][a-z0-9_]{1,63}$/.test(apiId.trim())) {
       setFieldErrors({
         apiId: ['API ID must be lowercase snake_case (2–64 chars, starting with a letter).'],
       });
@@ -281,9 +363,9 @@ export function ContentTypeEditorPage() {
 
     setSaving(true);
     try {
-      if (isNew) {
+      if (targetIsNew) {
         const res = await apiFetch<{ contentType: ContentTypeDTO }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types`,
           {
             method: 'POST',
             body: {
@@ -296,11 +378,12 @@ export function ContentTypeEditorPage() {
             },
           },
         );
+        if (!isCurrentTarget(targetSpace, targetKey)) return;
         announce(`Created content type ${res.contentType.name}`);
         navigate(`/content-types/${encodeURIComponent(res.contentType.apiId)}`, { replace: true });
-      } else if (typeId) {
+      } else if (targetTypeId) {
         const res = await apiFetch<{ contentType: ContentTypeDTO }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types/${encodeURIComponent(typeId)}`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types/${encodeURIComponent(targetTypeId)}`,
           {
             method: 'PATCH',
             body: {
@@ -312,11 +395,13 @@ export function ContentTypeEditorPage() {
             },
           },
         );
+        if (!isCurrentTarget(targetSpace, targetKey)) return;
         setFields(res.contentType.fields);
         setNotice('Content type saved.');
         announce(`Saved content type ${res.contentType.name}`);
       }
     } catch (err) {
+      if (!isCurrentTarget(targetSpace, targetKey)) return;
       if (err instanceof StudioApiError) {
         setError(err.message);
         setFieldErrors(extractFieldErrors(err));
@@ -324,7 +409,9 @@ export function ContentTypeEditorPage() {
         setError('Unable to save content type.');
       }
     } finally {
-      setSaving(false);
+      if (isCurrentTarget(targetSpace, targetKey)) {
+        setSaving(false);
+      }
     }
   };
 
@@ -369,6 +456,24 @@ export function ContentTypeEditorPage() {
         <div className="empty-state" role="status">
           <div className="spinner" aria-hidden="true" />
           <p className="muted">Loading schema…</p>
+        </div>
+      ) : !isNew && loadedTargetKey !== routeTargetKey ? (
+        <div className="banner banner-danger" role="alert">
+          <div className="banner-content stack-sm">
+            <span>{error || 'Unable to load content type.'}</span>
+            <div className="row" style={{ gap: '0.5rem' }}>
+              <button
+                type="button"
+                className="btn btn-secondary btn-sm"
+                onClick={() => void loadData()}
+              >
+                Retry
+              </button>
+              <Link to="/content-types" className="btn btn-secondary btn-sm">
+                Back to Content Types
+              </Link>
+            </div>
+          </div>
         </div>
       ) : (
         <form onSubmit={(e) => void handleSaveContentType(e)} className="stack-lg">

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
@@ -33,6 +33,22 @@ export function EntriesPage() {
   const [error, setError] = useState<string | null>(null);
   const [newPickerOpen, setNewPickerOpen] = useState(false);
 
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const typesCacheRef = useRef<{ spaceSlug: string; items: ContentTypeDTO[] }>({
+    spaceSlug: '',
+    items: [],
+  });
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
   const searchId = useId();
   const statusId = useId();
 
@@ -48,37 +64,65 @@ export function EntriesPage() {
     setSkip(0);
   }, [typeSlug, statusFilter]);
 
-  const loadContentTypesAndAudit = useCallback(async () => {
-    if (!spaceSlug) return [];
-    const [ctRes, auditRes] = await Promise.all([
-      apiFetch<{ items: ContentTypeDTO[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types`,
-      ),
-      apiFetch<AccessibilityAuditDTO>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/accessibility/audit`,
-      ).catch(() => null),
-    ]);
-    setContentTypes(ctRes.items);
-    if (auditRes) {
-      setMissingAltEntryIds(new Set(auditRes.affectedEntries.map((a) => a.entryId)));
-    }
-    return ctRes.items;
+  // Immediately clear stale cross-space state whenever the active space changes
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    typesCacheRef.current = { spaceSlug: '', items: [] };
+    setContentTypes([]);
+    setEntries([]);
+    setTotal(0);
+    setSkip(0);
+    setMissingAltEntryIds(new Set());
+    setNewPickerOpen(false);
+    setError(null);
+    setLoading(true);
   }, [spaceSlug]);
 
+  const loadContentTypesAndAudit = useCallback(async (targetSpace: string) => {
+    if (!targetSpace) return [];
+    const [ctRes, auditRes] = await Promise.all([
+      apiFetch<{ items: ContentTypeDTO[] }>(
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types`,
+      ),
+      apiFetch<AccessibilityAuditDTO>(
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/accessibility/audit`,
+      ).catch(() => null),
+    ]);
+    if (!mountedRef.current || activeSpaceRef.current !== targetSpace) {
+      return [];
+    }
+    typesCacheRef.current = { spaceSlug: targetSpace, items: ctRes.items };
+    setContentTypes(ctRes.items);
+    setMissingAltEntryIds(
+      auditRes ? new Set(auditRes.affectedEntries.map((a) => a.entryId)) : new Set(),
+    );
+    return ctRes.items;
+  }, []);
+
   const loadEntries = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const types =
-        contentTypes.length > 0 ? contentTypes : await loadContentTypesAndAudit();
+        typesCacheRef.current.spaceSlug === targetSpace
+          ? typesCacheRef.current.items
+          : await loadContentTypesAndAudit(targetSpace);
+      if (!mountedRef.current || loadSeqRef.current !== seq || activeSpaceRef.current !== targetSpace) {
+        return;
+      }
       const activeType = typeSlug ? types.find((t) => t.apiId === typeSlug) : undefined;
 
       // Singleton auto-routing on /entries/:typeSlug
       if (activeType?.isSingleton && !debouncedQuery && !statusFilter) {
         const res = await apiFetch<{ items: AdminEntryDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries?contentType=${encodeURIComponent(activeType.apiId)}&limit=20&skip=0`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries?contentType=${encodeURIComponent(activeType.apiId)}&limit=20&skip=0`,
         );
+        if (!mountedRef.current || loadSeqRef.current !== seq || activeSpaceRef.current !== targetSpace) {
+          return;
+        }
         const activeEntry = res.items.find((e) => e.status !== 'archived');
         if (activeEntry) {
           navigate(
@@ -106,18 +150,27 @@ export function EntriesPage() {
       if (debouncedQuery) params.set('q', debouncedQuery);
 
       const res = await apiFetch<{ items: AdminEntryDTO[]; total: number }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries?${params.toString()}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries?${params.toString()}`,
       );
+      if (!mountedRef.current || loadSeqRef.current !== seq || activeSpaceRef.current !== targetSpace) {
+        return;
+      }
       setEntries(res.items);
       setTotal(res.total);
     } catch (err) {
+      if (!mountedRef.current || loadSeqRef.current !== seq || activeSpaceRef.current !== targetSpace) {
+        return;
+      }
+      setEntries([]);
+      setTotal(0);
       setError(err instanceof Error ? err.message : 'Unable to load entries.');
     } finally {
-      setLoading(false);
+      if (mountedRef.current && loadSeqRef.current === seq && activeSpaceRef.current === targetSpace) {
+        setLoading(false);
+      }
     }
   }, [
     spaceSlug,
-    contentTypes,
     loadContentTypesAndAudit,
     typeSlug,
     debouncedQuery,
@@ -126,10 +179,6 @@ export function EntriesPage() {
     canWrite,
     navigate,
   ]);
-
-  useEffect(() => {
-    void loadContentTypesAndAudit();
-  }, [loadContentTypesAndAudit]);
 
   useEffect(() => {
     void loadEntries();

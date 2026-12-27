@@ -186,10 +186,15 @@ export function renderRichText(
   });
 }
 
+function normalizeRelativePath(pathname: string): string {
+  return '/' + pathname.replace(/^\/+/, '');
+}
+
 export function buildPageUrl(
   pathname: string,
   ctx: Pick<RequestContext, 'locale' | 'preview'>,
 ): string {
+  const safePath = normalizeRelativePath(pathname);
   const params = new URLSearchParams();
   if (ctx.locale === 'gd') {
     params.set('lang', 'gd');
@@ -198,10 +203,11 @@ export function buildPageUrl(
     params.set('preview', '1');
   }
   const qs = params.toString();
-  return qs.length > 0 ? `${pathname}?${qs}` : pathname;
+  return qs.length > 0 ? `${safePath}?${qs}` : safePath;
 }
 
 export function buildLocaleToggleUrl(currentUrl: URL, targetLocale: SiteLocale): string {
+  const safePath = normalizeRelativePath(currentUrl.pathname);
   const params = new URLSearchParams(currentUrl.searchParams);
   if (targetLocale === 'gd') {
     params.set('lang', 'gd');
@@ -209,14 +215,15 @@ export function buildLocaleToggleUrl(currentUrl: URL, targetLocale: SiteLocale):
     params.delete('lang');
   }
   const qs = params.toString();
-  return qs.length > 0 ? `${currentUrl.pathname}?${qs}` : currentUrl.pathname;
+  return qs.length > 0 ? `${safePath}?${qs}` : safePath;
 }
 
 export function buildExitPreviewUrl(currentUrl: URL): string {
+  const safePath = normalizeRelativePath(currentUrl.pathname);
   const params = new URLSearchParams(currentUrl.searchParams);
   params.delete('preview');
   const qs = params.toString();
-  return qs.length > 0 ? `${currentUrl.pathname}?${qs}` : currentUrl.pathname;
+  return qs.length > 0 ? `${safePath}?${qs}` : safePath;
 }
 
 export function formatGbp(amount: number): string {

@@ -282,6 +282,7 @@ export const entries = pgTable(
       .notNull()
       .references(() => contentTypes.id, { onDelete: 'cascade' }),
     slug: text('slug'),
+    publishedSlug: text('published_slug'),
     status: text('status').notNull().default('draft'),
     fields: jsonb('fields')
       .$type<Record<string, unknown>>()
@@ -333,6 +334,9 @@ export const entries = pgTable(
     uniqueIndex('entries_space_type_slug_active_uidx')
       .on(t.spaceId, t.contentTypeId, t.slug)
       .where(sql`${t.slug} IS NOT NULL AND ${t.status} != 'archived'`),
+    uniqueIndex('entries_space_type_published_slug_uidx')
+      .on(t.spaceId, t.contentTypeId, t.publishedSlug)
+      .where(sql`${t.publishedSlug} IS NOT NULL AND ${t.status} = 'published'`),
     index('entries_scheduled_publish_idx')
       .on(t.scheduledPublishAt)
       .where(sql`${t.scheduledPublishAt} IS NOT NULL`),

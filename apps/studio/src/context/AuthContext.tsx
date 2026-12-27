@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { hasCapability, type Capability } from '@cairn-cms/shared';
 import { apiFetch, setUnauthorizedListener } from '../lib/api';
 import { isSpaceReadOnly } from '../lib/rbac-ui';
@@ -54,8 +54,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [error, setError] = useState<string | null>(null);
   const [status, setStatus] = useState<AuthStatusResponse | null>(null);
   const [activeSpaceSlug, setActiveSpaceSlugState] = useState<string | null>(null);
+  const spaceSelectionSeqRef = useRef(0);
+  const activeSpaceSlugRef = useRef<string | null>(null);
+  const authEpochRef = useRef(0);
+  const mountedRef = useRef(true);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
 
   const persistSpaceSlug = useCallback((slug: string | null) => {
+    activeSpaceSlugRef.current = slug;
     setActiveSpaceSlugState(slug);
     try {
       if (slug) {
@@ -70,24 +82,42 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const refresh = useCallback(
     async (preferredSpaceSlug?: string): Promise<AuthStatusResponse | null> => {
+      const epoch = ++authEpochRef.current;
+      const selectionSeqAtStart = spaceSelectionSeqRef.current;
       try {
         const data = await apiFetch<AuthStatusResponse>('/api/auth/status', {
           skipUnauthorizedHandler: true,
         });
+        if (!mountedRef.current || authEpochRef.current !== epoch) {
+          return null;
+        }
         setStatus(data);
         setError(null);
-        const resolved = resolveInitialSpaceSlug(
-          data.spaces,
-          data.defaultSpaceSlug,
-          preferredSpaceSlug,
-        );
-        persistSpaceSlug(resolved);
+        if (spaceSelectionSeqRef.current !== selectionSeqAtStart) {
+          const currentSlug = activeSpaceSlugRef.current;
+          if (!currentSlug || !data.spaces.some((s) => s.slug === currentSlug)) {
+            const fallback = resolveInitialSpaceSlug(data.spaces, data.defaultSpaceSlug);
+            persistSpaceSlug(fallback);
+          }
+        } else {
+          const resolved = resolveInitialSpaceSlug(
+            data.spaces,
+            data.defaultSpaceSlug,
+            preferredSpaceSlug,
+          );
+          persistSpaceSlug(resolved);
+        }
         return data;
       } catch (err) {
+        if (!mountedRef.current || authEpochRef.current !== epoch) {
+          return null;
+        }
         setError(err instanceof Error ? err.message : 'Unable to reach Cairn API.');
         return null;
       } finally {
-        setLoading(false);
+        if (mountedRef.current && authEpochRef.current === epoch) {
+          setLoading(false);
+        }
       }
     },
     [persistSpaceSlug],
@@ -99,14 +129,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     setUnauthorizedListener(() => {
+      authEpochRef.current += 1;
+      spaceSelectionSeqRef.current += 1;
+      if (!mountedRef.current) return;
       setStatus((prev) => (prev ? { ...prev, user: null, spaces: [] } : prev));
       persistSpaceSlug(null);
+      setLoading(false);
     });
     return () => setUnauthorizedListener(null);
   }, [persistSpaceSlug]);
 
   const hydrateSession = useCallback(
     (payload: { user: AuthUserDTO; spaces: UserSpaceDTO[] }, preferredSpaceSlug?: string) => {
+      authEpochRef.current += 1;
+      spaceSelectionSeqRef.current += 1;
+      if (!mountedRef.current) return;
+      setError(null);
+      setLoading(false);
       setStatus((prev) => {
         const next: AuthStatusResponse = prev
           ? {
@@ -137,13 +176,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   );
 
   const logout = useCallback(async () => {
+    authEpochRef.current += 1;
+    spaceSelectionSeqRef.current += 1;
     try {
       await apiFetch('/api/auth/logout', { method: 'POST', skipUnauthorizedHandler: true });
     } catch {
       // Clear local session even if server session was already gone
     }
+    authEpochRef.current += 1;
+    spaceSelectionSeqRef.current += 1;
+    if (!mountedRef.current) return;
+    setError(null);
     setStatus((prev) => (prev ? { ...prev, user: null, spaces: [] } : prev));
     persistSpaceSlug(null);
+    setLoading(false);
   }, [persistSpaceSlug]);
 
   const user = status?.user ?? null;
@@ -174,6 +220,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const setActiveSpaceSlug = useCallback(
     (slug: string) => {
       if (spaces.some((s) => s.slug === slug)) {
+        spaceSelectionSeqRef.current += 1;
         persistSpaceSlug(slug);
       }
     },

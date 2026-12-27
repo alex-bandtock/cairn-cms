@@ -18,6 +18,7 @@ import {
 } from './mime.js';
 import { adjustStorageUsedBytes } from '../tenancy/quotas.js';
 import { AppError } from '../errors.js';
+import { clampSafeLimit, clampSafeSkip } from '../utils/request-validation.js';
 import {
   ECMA_WHITESPACE_CHARS,
   isAssetMissingAltText,
@@ -121,6 +122,10 @@ export async function uploadAsset(
           'Image file has invalid or zero dimensions',
         );
       }
+      // Force pixel decoding so corrupt raster streams (e.g. corrupt PNG IDAT) fail at upload
+      await sharp(input.buffer, {
+        limitInputPixels: 40_000_000,
+      }).stats();
       if (meta.orientation && meta.orientation >= 5 && meta.orientation <= 8) {
         width = meta.height;
         height = meta.width;
@@ -243,8 +248,8 @@ export async function listAssets(
     skip?: number;
   },
 ) {
-  const limit = Math.min(100, Math.max(1, filters.limit ?? 24));
-  const skip = Math.max(0, filters.skip ?? 0);
+  const limit = clampSafeLimit(filters.limit, 24);
+  const skip = clampSafeSkip(filters.skip);
 
   const conditions = [eq(assets.spaceId, space.id)];
   const missingAltSql = missingAltTextCondition(space.defaultLocale);

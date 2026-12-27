@@ -10,7 +10,12 @@ import {
   type SpaceRow,
 } from '../db/schema.js';
 import { AppError } from '../errors.js';
-import type { ContentTypeRow, DbOrTx, EntryRow } from '../content/types.js';
+import {
+  isUniqueViolation,
+  type ContentTypeRow,
+  type DbOrTx,
+  type EntryRow,
+} from '../content/types.js';
 import { extractEntrySearchText } from '../content/search-text.js';
 import { validateEntryForPublishTx } from '../content/entries-service.js';
 
@@ -98,11 +103,75 @@ export async function processScheduledEntries(deps: {
       const ct = ctRows[0];
       if (!space || !ct || space.status !== 'active') continue;
 
-      let validated: { fields: Record<string, unknown>; slug: string | null };
       try {
-        validated = await validateForPublish(tx, space, ct, entry);
+        // Isolate validation + all DB writes inside a nested SAVEPOINT so any PG error
+        // (e.g., 23505 slug collision) rolls back only this entry and never poisons the batch.
+        const publishedResult = await tx.transaction(async (sp) => {
+          const validated = await validateForPublish(sp, space, ct, entry);
+          const nextVersion = entry.version + 1;
+          const searchText = extractSearchText(ct, validated.fields);
+
+          await sp
+            .update(entries)
+            .set({
+              status: 'published',
+              fields: validated.fields,
+              publishedFields: validated.fields,
+              slug: validated.slug,
+              publishedSlug: validated.slug,
+              version: nextVersion,
+              publishedVersion: nextVersion,
+              firstPublishedAt: entry.firstPublishedAt ?? now,
+              publishedAt: now,
+              scheduledPublishAt: null,
+              draftSearchText: searchText,
+              publishedSearchText: searchText,
+              updatedAt: now,
+            })
+            .where(eq(entries.id, entry.id));
+
+          await sp.insert(entryRevisions).values({
+            spaceId: space.id,
+            entryId: entry.id,
+            version: nextVersion,
+            status: 'published',
+            fields: validated.fields,
+            changeSummary: 'Scheduled publish',
+            createdBy: null,
+          });
+
+          await sp.insert(auditLogs).values({
+            spaceId: space.id,
+            actorUserId: null,
+            action: 'entry.scheduled_published',
+            targetType: 'entry',
+            targetId: entry.id,
+            metadata: {
+              contentType: ct.apiId,
+              slug: validated.slug,
+              version: nextVersion,
+            },
+          });
+
+          return { validated, nextVersion };
+        });
+
+        queuedWebhooks.push({
+          space: { id: space.id, slug: space.slug },
+          event: 'entry.published',
+          data: {
+            entryId: entry.id,
+            contentType: ct.apiId,
+            slug: publishedResult.validated.slug,
+            version: publishedResult.nextVersion,
+            scheduled: true,
+            publishedAt: now.toISOString(),
+          },
+        });
+
+        published += 1;
       } catch (err) {
-        // Clear scheduled_publish_at so invalid entries never wedge the queue
+        // Clear scheduled_publish_at so failing entries never wedge the cross-tenant queue
         await tx
           .update(entries)
           .set({
@@ -111,9 +180,19 @@ export async function processScheduledEntries(deps: {
           })
           .where(eq(entries.id, entry.id));
 
-        const code = err instanceof AppError ? err.code : 'VALIDATION_ERROR';
-        const message =
-          err instanceof Error ? err.message : 'Scheduled publish failed';
+        const isSlugConflict =
+          isUniqueViolation(err, 'entries_space_type_slug_active_uidx') ||
+          isUniqueViolation(err, 'entries_space_type_published_slug_uidx');
+        const code = isSlugConflict
+          ? 'SLUG_ALREADY_TAKEN'
+          : err instanceof AppError
+            ? err.code
+            : 'SCHEDULED_PUBLISH_FAILED';
+        const message = isSlugConflict
+          ? 'An active or published entry with this slug already exists for this content type'
+          : err instanceof AppError
+            ? err.message
+            : 'Scheduled publish failed';
         const details = err instanceof AppError ? err.details : undefined;
 
         await tx.insert(auditLogs).values({
@@ -129,67 +208,7 @@ export async function processScheduledEntries(deps: {
             ...(details !== undefined ? { details } : {}),
           },
         });
-        continue;
       }
-
-      const nextVersion = entry.version + 1;
-      const searchText = extractSearchText(ct, validated.fields);
-
-      await tx
-        .update(entries)
-        .set({
-          status: 'published',
-          fields: validated.fields,
-          publishedFields: validated.fields,
-          slug: validated.slug,
-          version: nextVersion,
-          publishedVersion: nextVersion,
-          firstPublishedAt: entry.firstPublishedAt ?? now,
-          publishedAt: now,
-          scheduledPublishAt: null,
-          draftSearchText: searchText,
-          publishedSearchText: searchText,
-          updatedAt: now,
-        })
-        .where(eq(entries.id, entry.id));
-
-      await tx.insert(entryRevisions).values({
-        spaceId: space.id,
-        entryId: entry.id,
-        version: nextVersion,
-        status: 'published',
-        fields: validated.fields,
-        changeSummary: 'Scheduled publish',
-        createdBy: null,
-      });
-
-      await tx.insert(auditLogs).values({
-        spaceId: space.id,
-        actorUserId: null,
-        action: 'entry.scheduled_published',
-        targetType: 'entry',
-        targetId: entry.id,
-        metadata: {
-          contentType: ct.apiId,
-          slug: validated.slug,
-          version: nextVersion,
-        },
-      });
-
-      queuedWebhooks.push({
-        space: { id: space.id, slug: space.slug },
-        event: 'entry.published',
-        data: {
-          entryId: entry.id,
-          contentType: ct.apiId,
-          slug: validated.slug,
-          version: nextVersion,
-          scheduled: true,
-          publishedAt: now.toISOString(),
-        },
-      });
-
-      published += 1;
     }
 
     // Phase 2: Scheduled Unpublish (FOR UPDATE OF e SKIP LOCKED)
@@ -231,58 +250,91 @@ export async function processScheduledEntries(deps: {
       const ct = ctRows[0];
       if (!space || !ct || space.status !== 'active') continue;
 
-      const nextVersion = entry.version + 1;
+      try {
+        const nextVersion = entry.version + 1;
 
-      await tx
-        .update(entries)
-        .set({
-          status: 'draft',
-          publishedFields: null,
-          publishedVersion: null,
-          publishedAt: null,
-          publishedSearchText: '',
-          scheduledUnpublishAt: null,
-          version: nextVersion,
-          updatedAt: now,
-        })
-        .where(eq(entries.id, entry.id));
+        await tx.transaction(async (sp) => {
+          await sp
+            .update(entries)
+            .set({
+              status: 'draft',
+              publishedFields: null,
+              publishedSlug: null,
+              publishedVersion: null,
+              publishedAt: null,
+              publishedSearchText: '',
+              scheduledUnpublishAt: null,
+              version: nextVersion,
+              updatedAt: now,
+            })
+            .where(eq(entries.id, entry.id));
 
-      await tx.insert(entryRevisions).values({
-        spaceId: space.id,
-        entryId: entry.id,
-        version: nextVersion,
-        status: 'draft',
-        fields: entry.fields,
-        changeSummary: 'Scheduled unpublish',
-        createdBy: null,
-      });
+          await sp.insert(entryRevisions).values({
+            spaceId: space.id,
+            entryId: entry.id,
+            version: nextVersion,
+            status: 'draft',
+            fields: entry.fields,
+            changeSummary: 'Scheduled unpublish',
+            createdBy: null,
+          });
 
-      await tx.insert(auditLogs).values({
-        spaceId: space.id,
-        actorUserId: null,
-        action: 'entry.scheduled_unpublished',
-        targetType: 'entry',
-        targetId: entry.id,
-        metadata: {
-          contentType: ct.apiId,
-          slug: entry.slug,
-          version: nextVersion,
-        },
-      });
+          await sp.insert(auditLogs).values({
+            spaceId: space.id,
+            actorUserId: null,
+            action: 'entry.scheduled_unpublished',
+            targetType: 'entry',
+            targetId: entry.id,
+            metadata: {
+              contentType: ct.apiId,
+              slug: entry.slug,
+              version: nextVersion,
+            },
+          });
+        });
 
-      queuedWebhooks.push({
-        space: { id: space.id, slug: space.slug },
-        event: 'entry.unpublished',
-        data: {
-          entryId: entry.id,
-          contentType: ct.apiId,
-          slug: entry.slug,
-          version: nextVersion,
-          scheduled: true,
-        },
-      });
+        queuedWebhooks.push({
+          space: { id: space.id, slug: space.slug },
+          event: 'entry.unpublished',
+          data: {
+            entryId: entry.id,
+            contentType: ct.apiId,
+            slug: entry.slug,
+            version: nextVersion,
+            scheduled: true,
+          },
+        });
 
-      unpublished += 1;
+        unpublished += 1;
+      } catch (err) {
+        await tx
+          .update(entries)
+          .set({
+            scheduledUnpublishAt: null,
+            updatedAt: now,
+          })
+          .where(eq(entries.id, entry.id));
+
+        const code =
+          err instanceof AppError ? err.code : 'SCHEDULED_UNPUBLISH_FAILED';
+        const message =
+          err instanceof AppError ? err.message : 'Scheduled unpublish failed';
+        const details = err instanceof AppError ? err.details : undefined;
+
+        await tx.insert(auditLogs).values({
+          spaceId: space.id,
+          actorUserId: null,
+          action: 'entry.scheduled_unpublish_failed',
+          targetType: 'entry',
+          targetId: entry.id,
+          metadata: {
+            contentType: ct.apiId,
+            code,
+            message,
+            ...(details !== undefined ? { details } : {}),
+          },
+        });
+      }
     }
 
     // Phase 3: Clean up stale schedules AFTER Phase 1 & Phase 2 so a draft entry whose

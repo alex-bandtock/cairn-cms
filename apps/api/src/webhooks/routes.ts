@@ -9,6 +9,11 @@ import type { AppEnv } from '../types.js';
 import { UUID_REGEX, requireCapability } from '../auth/rbac.js';
 import { AppError, parseJsonBody } from '../errors.js';
 import {
+  assertNoNulBytesInQuery,
+  parseBoundedLimit,
+  parseBoundedSkip,
+} from '../utils/request-validation.js';
+import {
   InvalidWebhookUrlError,
   SsrfBlockedError,
   validateWebhookUrlStatic,
@@ -314,6 +319,7 @@ export function createWebhookAdminRoutes(deps: {
 
   // GET /api/admin/spaces/:space/webhooks/:webhookId/deliveries
   app.get('/:webhookId/deliveries', async (c) => {
+    assertNoNulBytesInQuery(c.req.url);
     const space = c.get('space')!;
     const webhookId = c.req.param('webhookId');
     if (!UUID_REGEX.test(webhookId)) {
@@ -330,13 +336,8 @@ export function createWebhookAdminRoutes(deps: {
       throw new AppError(404, 'WEBHOOK_NOT_FOUND', 'Webhook not found');
     }
 
-    const rawLimit = c.req.query('limit');
-    const rawSkip = c.req.query('skip');
-    const limit = Math.min(
-      100,
-      Math.max(1, rawLimit ? Number.parseInt(rawLimit, 10) || 20 : 20),
-    );
-    const skip = Math.max(0, rawSkip ? Number.parseInt(rawSkip, 10) || 0 : 0);
+    const limit = parseBoundedLimit(c.req.query('limit'), 20);
+    const skip = parseBoundedSkip(c.req.query('skip'));
 
     const [rows, countRows] = await Promise.all([
       db

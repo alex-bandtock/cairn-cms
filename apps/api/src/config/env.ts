@@ -62,6 +62,7 @@ const rawEnvSchema = z.object({
   INTERNAL_SCHEDULER_ENABLED: boolEnv(true),
   SCHEDULER_INTERVAL_MS: z.coerce.number().int().min(1000).default(60_000),
   WEBHOOK_ALLOW_PRIVATE_URLS: boolEnv(false),
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(10).default(0),
   EMAIL_DRIVER: z
     .enum(['console', 'resend', 'smtp', 'disabled'])
     .default('console'),
@@ -113,6 +114,7 @@ export interface Env {
   INTERNAL_SCHEDULER_ENABLED: boolean;
   SCHEDULER_INTERVAL_MS: number;
   WEBHOOK_ALLOW_PRIVATE_URLS: boolean;
+  TRUST_PROXY_HOPS: number;
   EMAIL_DRIVER: 'console' | 'resend' | 'smtp' | 'disabled';
   RESEND_API_KEY?: string;
   EMAIL_FROM: string;

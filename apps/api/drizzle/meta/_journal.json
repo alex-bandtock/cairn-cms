@@ -8,6 +8,13 @@
       "when": 1798305431673,
       "tag": "0000_thin_invaders",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798377000000,
+      "tag": "0001_published_slug",
+      "breakpoints": true
     }
   ]
 }

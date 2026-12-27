@@ -370,10 +370,11 @@ export function createDeliveryRoutes(deps: {
     }
 
     const slugField = (ct.fields ?? []).find((f) => f.type === 'slug');
-    const slugCondition =
-      !isPreview && slugField
+    const slugCondition = isPreview
+      ? eq(entries.slug, slug)
+      : slugField
         ? sql`(${entries.publishedFields} ->> ${slugField.id}) = ${slug}`
-        : eq(entries.slug, slug);
+        : eq(entries.publishedSlug, slug);
 
     const entryRows = await db
       .select()
@@ -386,6 +387,7 @@ export function createDeliveryRoutes(deps: {
           entryVisibilitySql(isPreview),
         ),
       )
+      .orderBy(desc(entries.publishedAt), asc(entries.id))
       .limit(1);
 
     const entry = entryRows[0];

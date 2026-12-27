@@ -342,6 +342,11 @@ resource "google_cloud_run_v2_service" "cairn" {
       }
 
       env {
+        name  = "TRUST_PROXY_HOPS"
+        value = "1"
+      }
+
+      env {
         name  = "DEFAULT_SPACE_SLUG"
         value = var.default_space_slug
       }

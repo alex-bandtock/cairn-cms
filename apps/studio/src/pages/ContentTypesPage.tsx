@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AppShell } from '../components/AppShell';
 import { BlueprintsDialog } from '../components/BlueprintsDialog';
@@ -26,42 +26,87 @@ export function ContentTypesPage() {
   const [forceConfirmed, setForceConfirmed] = useState(false);
   const [deletingBusy, setDeletingBusy] = useState(false);
 
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentSpace = useCallback(
+    (targetSpace: string) => mountedRef.current && activeSpaceRef.current === targetSpace,
+    [],
+  );
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    setItems([]);
+    setDeletingType(null);
+    setForceConfirmed(false);
+    setDeletingBusy(false);
+    setBlueprintsOpen(false);
+    setError(null);
+  }, [spaceSlug]);
+
   const loadTypes = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<{ items: ContentTypeDTO[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types`,
       );
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
       setItems(res.items);
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
+      setItems([]);
       setError(err instanceof Error ? err.message : 'Unable to load content types.');
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug]);
+  }, [spaceSlug, isCurrentSpace]);
 
   useEffect(() => {
     void loadTypes();
   }, [loadTypes]);
 
   const handleDelete = async () => {
-    if (!deletingType) return;
-    const hasEntries = (deletingType.entryCount ?? 0) > 0;
+    const targetSpace = spaceSlug;
+    const targetType = deletingType;
+    if (!targetSpace || !targetType) return;
+    if (targetType.spaceId && activeSpace?.id && targetType.spaceId !== activeSpace.id) {
+      return;
+    }
+    const hasEntries = (targetType.entryCount ?? 0) > 0;
     const forceQuery = hasEntries || forceConfirmed ? '?force=true' : '';
     setDeletingBusy(true);
     setError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types/${encodeURIComponent(deletingType.apiId)}${forceQuery}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types/${encodeURIComponent(targetType.apiId)}${forceQuery}`,
         { method: 'DELETE' },
       );
-      setItems((prev) => prev.filter((ct) => ct.id !== deletingType.id));
-      announce(`Deleted content type ${deletingType.name}`);
+      if (!isCurrentSpace(targetSpace)) return;
+      setItems((prev) => prev.filter((ct) => ct.id !== targetType.id));
+      announce(`Deleted content type ${targetType.name}`);
       setDeletingType(null);
       setForceConfirmed(false);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       if (err instanceof StudioApiError && err.code === 'CONTENT_TYPE_HAS_ENTRIES') {
         const details = err.details as { entryCount?: number } | undefined;
         setDeletingType((prev) =>
@@ -72,7 +117,9 @@ export function ContentTypesPage() {
         setDeletingType(null);
       }
     } finally {
-      setDeletingBusy(false);
+      if (isCurrentSpace(targetSpace)) {
+        setDeletingBusy(false);
+      }
     }
   };
 

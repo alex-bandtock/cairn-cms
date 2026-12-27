@@ -74,6 +74,39 @@ export function MediaPage() {
   const [deletingBusy, setDeletingBusy] = useState(false);
 
   const idPrefix = useId();
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentSpace = useCallback(
+    (targetSpace: string) => mountedRef.current && activeSpaceRef.current === targetSpace,
+    [],
+  );
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    setItems([]);
+    setTotal(0);
+    setMissingAltCount(0);
+    setSkip(0);
+    setUploadQueue([]);
+    setSelectedAsset(null);
+    setWcagPromptBanner(false);
+    setSavingMeta(false);
+    setDeletingAsset(null);
+    setDeletingBusy(false);
+    setError(null);
+    setMetaError(null);
+    setMetaNotice(null);
+  }, [spaceSlug]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -84,7 +117,9 @@ export function MediaPage() {
   }, [searchInput]);
 
   const loadAssets = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
@@ -100,17 +135,29 @@ export function MediaPage() {
         items: AssetDTO[];
         total: number;
         missingAltCount: number;
-      }>(`/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets?${params.toString()}`);
+      }>(`/api/admin/spaces/${encodeURIComponent(targetSpace)}/assets?${params.toString()}`);
+
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
 
       setItems(res.items);
       setTotal(res.total);
       setMissingAltCount(res.missingAltCount);
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
+      setItems([]);
+      setTotal(0);
+      setMissingAltCount(0);
       setError(err instanceof Error ? err.message : 'Unable to load media assets.');
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug, skip, missingAltOnly, mimeFilter, debouncedQuery]);
+  }, [spaceSlug, skip, missingAltOnly, mimeFilter, debouncedQuery, isCurrentSpace]);
 
   useEffect(() => {
     void loadAssets();
@@ -138,11 +185,15 @@ export function MediaPage() {
 
   const handleFilesSelected = async (fileList: FileList | File[]) => {
     const files = Array.from(fileList);
-    if (files.length === 0 || !spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (files.length === 0 || !targetSpace) return;
 
     let firstMissingAltAsset: AssetDTO | null = null;
 
     for (const file of files) {
+      if (!isCurrentSpace(targetSpace)) {
+        return;
+      }
       const queueId = `${file.name}-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
       setUploadQueue((prev) => [
         { id: queueId, filename: file.name, progress: 0, status: 'uploading' },
@@ -153,11 +204,15 @@ export function MediaPage() {
       formData.append('file', file);
 
       try {
-        const res = await uploadAssetWithProgress(spaceSlug, formData, (pct) => {
+        const res = await uploadAssetWithProgress(targetSpace, formData, (pct) => {
+          if (!isCurrentSpace(targetSpace)) return;
           setUploadQueue((prev) =>
             prev.map((q) => (q.id === queueId ? { ...q, progress: pct } : q)),
           );
         });
+        if (!isCurrentSpace(targetSpace)) {
+          return;
+        }
         setUploadQueue((prev) =>
           prev.map((q) => (q.id === queueId ? { ...q, progress: 100, status: 'done' } : q)),
         );
@@ -166,6 +221,9 @@ export function MediaPage() {
           firstMissingAltAsset = res.asset;
         }
       } catch (err) {
+        if (!isCurrentSpace(targetSpace)) {
+          return;
+        }
         const msg = err instanceof StudioApiError ? err.message : 'Upload failed.';
         setUploadQueue((prev) =>
           prev.map((q) => (q.id === queueId ? { ...q, status: 'error', error: msg } : q)),
@@ -173,7 +231,13 @@ export function MediaPage() {
       }
     }
 
+    if (!isCurrentSpace(targetSpace)) {
+      return;
+    }
     await loadAssets();
+    if (!isCurrentSpace(targetSpace)) {
+      return;
+    }
     if (firstMissingAltAsset) {
       openAssetDetail(firstMissingAltAsset, true);
     }
@@ -181,7 +245,12 @@ export function MediaPage() {
 
   const handleSaveMetadata = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!selectedAsset || !spaceSlug) return;
+    const targetSpace = spaceSlug;
+    const targetAsset = selectedAsset;
+    if (!targetAsset || !targetSpace) return;
+    if (targetAsset.spaceId && activeSpace?.id && targetAsset.spaceId !== activeSpace.id) {
+      return;
+    }
     setSavingMeta(true);
     setMetaError(null);
     setMetaNotice(null);
@@ -193,7 +262,7 @@ export function MediaPage() {
       }
 
       const res = await apiFetch<{ asset: AssetDTO; wcagWarning: string | null }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets/${encodeURIComponent(selectedAsset.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/assets/${encodeURIComponent(targetAsset.id)}`,
         {
           method: 'PATCH',
           body: {
@@ -204,36 +273,49 @@ export function MediaPage() {
           },
         },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       setSelectedAsset(res.asset);
       setWcagPromptBanner(res.wcagWarning === 'MISSING_ALT_TEXT');
       setMetaNotice('Asset metadata saved.');
       announce(`Updated metadata for ${res.asset.filename}`);
       await loadAssets();
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setMetaError(err instanceof StudioApiError ? err.message : 'Unable to save asset metadata.');
     } finally {
-      setSavingMeta(false);
+      if (isCurrentSpace(targetSpace)) {
+        setSavingMeta(false);
+      }
     }
   };
 
   const handleDeleteAsset = async () => {
-    if (!deletingAsset || !spaceSlug) return;
+    const targetSpace = spaceSlug;
+    const targetAsset = deletingAsset;
+    if (!targetAsset || !targetSpace) return;
+    if (targetAsset.spaceId && activeSpace?.id && targetAsset.spaceId !== activeSpace.id) {
+      return;
+    }
     setDeletingBusy(true);
     setError(null);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets/${encodeURIComponent(deletingAsset.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/assets/${encodeURIComponent(targetAsset.id)}`,
         { method: 'DELETE' },
       );
-      announce(`Deleted ${deletingAsset.filename}`);
+      if (!isCurrentSpace(targetSpace)) return;
+      announce(`Deleted ${targetAsset.filename}`);
       setDeletingAsset(null);
       setSelectedAsset(null);
       await loadAssets();
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to delete asset.');
       setDeletingAsset(null);
     } finally {
-      setDeletingBusy(false);
+      if (isCurrentSpace(targetSpace)) {
+        setDeletingBusy(false);
+      }
     }
   };
 

@@ -2,7 +2,12 @@ import { access, chmod, mkdir, rename, unlink, writeFile } from 'node:fs/promise
 import path from 'node:path';
 import readline from 'node:readline/promises';
 import { parseInitArgs } from './args.js';
-import { DEFAULT_TYPES_OUT, validateHttpUrl } from './config.js';
+import {
+  DEFAULT_TYPES_OUT,
+  validateEnvSafeSecret,
+  validateHttpUrl,
+  validateSpaceSlug,
+} from './config.js';
 import { INIT_HELP } from './help.js';
 
 export type InitFramework = 'next' | 'astro' | 'eleventy' | 'vanilla';
@@ -75,13 +80,14 @@ function buildEnvLocal(
 }
 
 function getFrameworkSnippet(framework: InitFramework, space: string): string {
+  const spaceLiteral = JSON.stringify(space);
   switch (framework) {
     case 'astro':
       return [
         "import { createCairnClient } from '@cairn-cms/sdk';",
         'export const cairn = createCairnClient({',
         '  baseUrl: process.env.CAIRN_URL ?? import.meta.env.CAIRN_URL,',
-        `  space: process.env.CAIRN_SPACE ?? '${space}',`,
+        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
         '  apiKey: process.env.CAIRN_DELIVERY_KEY ?? import.meta.env.CAIRN_DELIVERY_KEY,',
         '});',
       ].join('\n');
@@ -90,7 +96,7 @@ function getFrameworkSnippet(framework: InitFramework, space: string): string {
         "import { createCairnClient } from '@cairn-cms/sdk';",
         'export const cairn = createCairnClient({',
         '  baseUrl: process.env.CAIRN_URL!,',
-        `  space: process.env.CAIRN_SPACE ?? '${space}',`,
+        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
         '  apiKey: process.env.CAIRN_DELIVERY_KEY!,',
         '});',
       ].join('\n');
@@ -99,7 +105,7 @@ function getFrameworkSnippet(framework: InitFramework, space: string): string {
         "import { createCairnClient } from '@cairn-cms/sdk';",
         'const cairn = createCairnClient({',
         "  baseUrl: process.env.CAIRN_URL ?? 'http://localhost:3000',",
-        `  space: process.env.CAIRN_SPACE ?? '${space}',`,
+        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
         '  apiKey: process.env.CAIRN_DELIVERY_KEY,',
         '});',
         "export default async () => (await cairn.getEntries('news_story')).items;",
@@ -109,7 +115,7 @@ function getFrameworkSnippet(framework: InitFramework, space: string): string {
         "import { createCairnClient } from '@cairn-cms/sdk';",
         'const cairn = createCairnClient({',
         "  baseUrl: process.env.CAIRN_URL ?? 'http://localhost:3000',",
-        `  space: process.env.CAIRN_SPACE ?? '${space}',`,
+        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
         '  apiKey: process.env.CAIRN_DELIVERY_KEY,',
         '});',
         "const org = await cairn.getSingleton('org_profile');",
@@ -231,6 +237,13 @@ export async function runInit(argv: string[], io: InitIo): Promise<number> {
   let normalizedUrl: string;
   try {
     normalizedUrl = validateHttpUrl(url);
+    space = validateSpaceSlug(space);
+    if (deliveryKey !== undefined) {
+      deliveryKey = validateEnvSafeSecret(deliveryKey, '--key');
+    }
+    if (previewKey !== undefined) {
+      validateEnvSafeSecret(previewKey, '--preview-key');
+    }
   } catch (err) {
     io.stderr.write(`Error: ${err instanceof Error ? err.message : String(err)}\n`);
     return 1;

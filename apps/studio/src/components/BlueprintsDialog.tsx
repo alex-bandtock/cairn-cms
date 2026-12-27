@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { apiFetch, StudioApiError } from '../lib/api';
 import type { BlueprintStatusDTO, ContentTypeDTO } from '../lib/types';
 import { IconCheck, IconSparkle } from './Icons';
@@ -28,20 +28,53 @@ export function BlueprintsDialog({
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentSpace = useCallback(
+    (targetSpace: string) => mountedRef.current && activeSpaceRef.current === targetSpace,
+    [],
+  );
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    setItems([]);
+    setBusyId(null);
+    setError(null);
+    setNotice(null);
+  }, [spaceSlug]);
+
   const loadBlueprints = useCallback(async () => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const res = await apiFetch<{ items: BlueprintStatusDTO[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/blueprints`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/blueprints`,
       );
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) return;
       setItems(res.items);
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) return;
+      setItems([]);
       setError(err instanceof Error ? err.message : 'Failed to load UK Charity Blueprints.');
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug]);
+  }, [spaceSlug, isCurrentSpace]);
 
   useEffect(() => {
     if (!open) return;
@@ -50,14 +83,17 @@ export function BlueprintsDialog({
   }, [open, loadBlueprints]);
 
   const installOne = async (bp: BlueprintStatusDTO) => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
     setBusyId(bp.id);
     setError(null);
     setNotice(null);
     try {
       const res = await apiFetch<{ installed: ContentTypeDTO[]; skipped: string[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/blueprints/${encodeURIComponent(bp.id)}/install`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/blueprints/${encodeURIComponent(bp.id)}/install`,
         { method: 'POST' },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       const count = res.installed.length;
       const msg =
         count > 0
@@ -68,21 +104,27 @@ export function BlueprintsDialog({
       onInstalled(res.installed);
       await loadBlueprints();
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Failed to install blueprint.');
     } finally {
-      setBusyId(null);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyId(null);
+      }
     }
   };
 
   const installAll = async () => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
     setBusyId('__all__');
     setError(null);
     setNotice(null);
     try {
       const res = await apiFetch<{ installed: ContentTypeDTO[]; skipped: string[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/blueprints/install-all`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/blueprints/install-all`,
         { method: 'POST' },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       const count = res.installed.length;
       const msg =
         count > 0
@@ -93,9 +135,12 @@ export function BlueprintsDialog({
       onInstalled(res.installed);
       await loadBlueprints();
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Failed to install blueprints.');
     } finally {
-      setBusyId(null);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyId(null);
+      }
     }
   };
 

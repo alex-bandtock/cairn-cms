@@ -1,6 +1,6 @@
-import { and, eq, gt, isNull, lte, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, lte } from 'drizzle-orm';
 import type { CairnDb } from '../db/index.js';
-import { magicLinks, users, type UserRow } from '../db/schema.js';
+import { magicLinks, sessions, users, type UserRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { EmailTransport } from './email.js';
 import { generateSecureToken, sha256Hex } from './session.js';
@@ -72,46 +72,70 @@ export async function consumeMagicLink(
   const tokenHash = sha256Hex(rawToken);
   const now = new Date();
 
-  const consumed = await db
-    .update(magicLinks)
-    .set({ consumedAt: now })
-    .where(
-      and(
-        eq(magicLinks.tokenHash, tokenHash),
-        isNull(magicLinks.consumedAt),
-        gt(magicLinks.expiresAt, now),
-      ),
-    )
-    .returning({ id: magicLinks.id, email: magicLinks.email });
+  return db.transaction(async (tx) => {
+    const consumed = await tx
+      .update(magicLinks)
+      .set({ consumedAt: now })
+      .where(
+        and(
+          eq(magicLinks.tokenHash, tokenHash),
+          isNull(magicLinks.consumedAt),
+          gt(magicLinks.expiresAt, now),
+        ),
+      )
+      .returning({ id: magicLinks.id, email: magicLinks.email });
 
-  const row = consumed[0];
-  if (!row) {
-    throw new AppError(
-      401,
-      'INVALID_OR_EXPIRED_TOKEN',
-      'This sign-in link is invalid, expired, or has already been used',
-    );
-  }
+    const row = consumed[0];
+    if (!row) {
+      throw new AppError(
+        401,
+        'INVALID_OR_EXPIRED_TOKEN',
+        'This sign-in link is invalid, expired, or has already been used',
+      );
+    }
 
-  const updatedUsers = await db
-    .update(users)
-    .set({
-      emailVerifiedAt: sql`COALESCE(${users.emailVerifiedAt}, ${now})`,
-      updatedAt: now,
-    })
-    .where(eq(users.email, row.email))
-    .returning();
+    const existingUsers = await tx
+      .select()
+      .from(users)
+      .where(eq(users.email, row.email))
+      .for('update')
+      .limit(1);
 
-  const user = updatedUsers[0];
-  if (!user) {
-    throw new AppError(
-      401,
-      'ACCOUNT_NOT_FOUND',
-      'No account found for this sign-in link',
-    );
-  }
+    const existingUser = existingUsers[0];
+    if (!existingUser) {
+      throw new AppError(
+        401,
+        'ACCOUNT_NOT_FOUND',
+        'No account found for this sign-in link',
+      );
+    }
 
-  return user;
+    const wasUnverified = existingUser.emailVerifiedAt === null;
+    if (wasUnverified) {
+      await tx.delete(sessions).where(eq(sessions.userId, existingUser.id));
+    }
+
+    const updatedUsers = await tx
+      .update(users)
+      .set({
+        emailVerifiedAt: existingUser.emailVerifiedAt ?? now,
+        ...(wasUnverified ? { passwordHash: null } : {}),
+        updatedAt: now,
+      })
+      .where(eq(users.id, existingUser.id))
+      .returning();
+
+    const user = updatedUsers[0];
+    if (!user) {
+      throw new AppError(
+        401,
+        'ACCOUNT_NOT_FOUND',
+        'No account found for this sign-in link',
+      );
+    }
+
+    return user;
+  });
 }
 
 function escapeHtml(input: string): string {

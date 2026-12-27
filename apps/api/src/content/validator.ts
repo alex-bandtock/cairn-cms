@@ -6,6 +6,7 @@ import {
   localeCodeSchema,
   richTextDocumentSchema,
   slugifyEntrySlug,
+  validateSafeRegexPattern,
   type AssetLink,
   type EntryLink,
   type FieldDefinition,
@@ -30,10 +31,13 @@ import {
 
 const MAX_SHORT_TEXT_DEFAULT = 2_000;
 const MAX_LONG_TEXT_DEFAULT = 200_000;
+const MAX_PATTERN_TEST_LENGTH = 2_000;
 const MAX_RICH_TEXT_DEPTH = 30;
 const MAX_RICH_TEXT_BYTES = 512_000;
 const MAX_URL_EMAIL_DEFAULT = 2_048;
 const MAX_JSON_BYTES_DEFAULT = 262_144;
+
+const hasOwn = Object.prototype.hasOwnProperty;
 
 const DATE_ONLY_REGEX = /^(\d{4})-(\d{2})-(\d{2})$/;
 const ISO_DATETIME_REGEX =
@@ -145,7 +149,7 @@ function addFieldError(
   key: string,
   message: string,
 ): void {
-  const list = errors[key] ?? [];
+  const list = hasOwn.call(errors, key) ? errors[key]! : [];
   list.push(message);
   errors[key] = list;
 }
@@ -322,13 +326,26 @@ function validateSingleFieldValue(
         );
       }
       if (v?.pattern !== undefined && value.length > 0) {
-        const regex = new RegExp(v.pattern);
-        if (!regex.test(value)) {
+        if (value.length > MAX_PATTERN_TEST_LENGTH) {
           addFieldError(
             errors,
             errorKey,
-            `Value does not match required pattern ${v.pattern}`,
+            `Value exceeds maximum length of ${MAX_PATTERN_TEST_LENGTH} characters for pattern validation`,
           );
+        } else {
+          const patternCheck = validateSafeRegexPattern(v.pattern);
+          if (!patternCheck.safe) {
+            addFieldError(errors, errorKey, patternCheck.reason);
+          } else {
+            const regex = new RegExp(v.pattern);
+            if (!regex.test(value)) {
+              addFieldError(
+                errors,
+                errorKey,
+                `Value does not match required pattern ${v.pattern}`,
+              );
+            }
+          }
         }
       }
       return;
@@ -589,13 +606,18 @@ function validateSingleFieldValue(
         );
       }
       if (v?.pattern !== undefined) {
-        const regex = new RegExp(v.pattern);
-        if (!regex.test(value)) {
-          addFieldError(
-            errors,
-            errorKey,
-            `Slug does not match required pattern ${v.pattern}`,
-          );
+        const patternCheck = validateSafeRegexPattern(v.pattern);
+        if (!patternCheck.safe) {
+          addFieldError(errors, errorKey, patternCheck.reason);
+        } else {
+          const regex = new RegExp(v.pattern);
+          if (!regex.test(value)) {
+            addFieldError(
+              errors,
+              errorKey,
+              `Slug does not match required pattern ${v.pattern}`,
+            );
+          }
         }
       }
       return;
@@ -674,7 +696,8 @@ export function applyFieldDefaults(
   const result: Record<string, unknown> = { ...rawFields };
 
   for (const field of contentType.fields ?? []) {
-    if (result[field.id] === undefined && field.defaultValue !== undefined) {
+    const existing = hasOwn.call(result, field.id) ? result[field.id] : undefined;
+    if (existing === undefined && field.defaultValue !== undefined) {
       result[field.id] = field.localized
         ? { [defaultLocale]: field.defaultValue }
         : field.defaultValue;
@@ -707,9 +730,12 @@ export function mergeEntryFields(
       delete merged[key];
       continue;
     }
+    const existingVal = hasOwn.call(existingFields, key)
+      ? existingFields[key]
+      : undefined;
     if (def?.localized && isPlainObject(val)) {
-      const prevMap = isPlainObject(existingFields[key])
-        ? { ...(existingFields[key] as Record<string, unknown>) }
+      const prevMap = isPlainObject(existingVal)
+        ? { ...(existingVal as Record<string, unknown>) }
         : {};
       for (const [loc, locVal] of Object.entries(val)) {
         if (locVal === null) {
@@ -747,7 +773,7 @@ export async function validateEntryFields(
     ...(space.locales ?? []),
   ]);
 
-  const errors: Record<string, string[]> = {};
+  const errors: Record<string, string[]> = Object.create(null);
   const assetChecks: PendingAssetCheck[] = [];
   const entryChecks: PendingEntryCheck[] = [];
 
@@ -766,7 +792,10 @@ export async function validateEntryFields(
 
   // Auto-derive slug from sourceField on create when omitted/blank
   const slugField = fieldDefs.find((f) => f.type === 'slug');
-  const existingSlugVal = slugField ? working[slugField.id] : undefined;
+  const existingSlugVal =
+    slugField && hasOwn.call(working, slugField.id)
+      ? working[slugField.id]
+      : undefined;
   if (
     slugField &&
     options.mode === 'create' &&
@@ -776,10 +805,14 @@ export async function validateEntryFields(
     const sourceId = slugField.validations?.sourceField;
     if (sourceId) {
       const sourceDef = fieldById.get(sourceId);
-      const rawSource = working[sourceId];
+      const rawSource = hasOwn.call(working, sourceId)
+        ? working[sourceId]
+        : undefined;
       let sourceText: string | undefined;
       if (sourceDef?.localized && isPlainObject(rawSource)) {
-        const locVal = rawSource[space.defaultLocale];
+        const locVal = hasOwn.call(rawSource, space.defaultLocale)
+          ? rawSource[space.defaultLocale]
+          : undefined;
         if (typeof locVal === 'string') sourceText = locVal;
       } else if (typeof rawSource === 'string') {
         sourceText = rawSource;
@@ -810,7 +843,7 @@ export async function validateEntryFields(
 
   // Validate each defined field
   for (const field of fieldDefs) {
-    const rawVal = working[field.id];
+    const rawVal = hasOwn.call(working, field.id) ? working[field.id] : undefined;
 
     if (field.localized) {
       if (rawVal === undefined) {
@@ -858,7 +891,9 @@ export async function validateEntryFields(
       working[field.id] = cleanedMap;
 
       if (field.required) {
-        const defaultVal = cleanedMap[space.defaultLocale];
+        const defaultVal = hasOwn.call(cleanedMap, space.defaultLocale)
+          ? cleanedMap[space.defaultLocale]
+          : undefined;
         if (isEmptyForRequired(field, defaultVal)) {
           addFieldError(
             errors,
@@ -981,14 +1016,14 @@ export async function validateEntryFields(
 
   if (Object.keys(errors).length > 0) {
     throw new AppError(422, 'VALIDATION_ERROR', 'Entry validation failed', {
-      fieldErrors: errors,
+      fieldErrors: Object.fromEntries(Object.entries(errors)),
     });
   }
 
   // Non-slug unique field check (for non-localized fields with unique: true)
   for (const field of fieldDefs) {
     if (!field.unique || field.localized || field.type === 'slug') continue;
-    const val = working[field.id];
+    const val = hasOwn.call(working, field.id) ? working[field.id] : undefined;
     if (val === undefined || val === null) continue;
     const serialized = typeof val === 'string' ? val : JSON.stringify(val);
 
@@ -1018,7 +1053,9 @@ export async function validateEntryFields(
   }
 
   const slugValue =
-    slugField && typeof working[slugField.id] === 'string'
+    slugField &&
+    hasOwn.call(working, slugField.id) &&
+    typeof working[slugField.id] === 'string'
       ? (working[slugField.id] as string)
       : null;
 

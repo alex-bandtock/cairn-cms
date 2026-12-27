@@ -57,6 +57,8 @@ function cloneEntrySys(sys: CairnEntry['sys']): CairnEntry['sys'] {
   };
 }
 
+const MAX_OBJECT_DEPTH = 64;
+
 function hydrateValue(
   value: unknown,
   entriesMap: Record<string, CairnEntry>,
@@ -64,15 +66,35 @@ function hydrateValue(
   depth: number,
   maxDepth: number,
   ancestors: ReadonlySet<string>,
+  objectDepth: number,
+  activeObjects: Set<object>,
 ): unknown {
   if (value === null || value === undefined || typeof value !== 'object') {
     return value;
   }
 
+  if (objectDepth >= MAX_OBJECT_DEPTH || activeObjects.has(value)) {
+    return value;
+  }
+
   if (Array.isArray(value)) {
-    return value.map((item) =>
-      hydrateValue(item, entriesMap, assetsMap, depth, maxDepth, ancestors),
-    );
+    activeObjects.add(value);
+    try {
+      return value.map((item) =>
+        hydrateValue(
+          item,
+          entriesMap,
+          assetsMap,
+          depth,
+          maxDepth,
+          ancestors,
+          objectDepth + 1,
+          activeObjects,
+        ),
+      );
+    } finally {
+      activeObjects.delete(value);
+    }
   }
 
   if (!isPlainObject(value)) {
@@ -91,17 +113,24 @@ function hydrateValue(
     }
     const nextAncestors = new Set(ancestors);
     nextAncestors.add(id);
-    return {
-      sys: cloneEntrySys(target.sys),
-      fields: hydrateValue(
-        target.fields,
-        entriesMap,
-        assetsMap,
-        depth + 1,
-        maxDepth,
-        nextAncestors,
-      ) as Record<string, unknown>,
-    };
+    activeObjects.add(value);
+    try {
+      return {
+        sys: cloneEntrySys(target.sys),
+        fields: hydrateValue(
+          target.fields,
+          entriesMap,
+          assetsMap,
+          depth + 1,
+          maxDepth,
+          nextAncestors,
+          objectDepth + 1,
+          activeObjects,
+        ) as Record<string, unknown>,
+      };
+    } finally {
+      activeObjects.delete(value);
+    }
   }
 
   // Asset link: { _type: 'asset', id }
@@ -121,26 +150,47 @@ function hydrateValue(
   if (isCairnEntry(value)) {
     const nextAncestors = new Set(ancestors);
     nextAncestors.add(value.sys.id);
-    return {
-      sys: cloneEntrySys(value.sys),
-      fields: hydrateValue(
-        value.fields,
+    activeObjects.add(value);
+    try {
+      return {
+        sys: cloneEntrySys(value.sys),
+        fields: hydrateValue(
+          value.fields,
+          entriesMap,
+          assetsMap,
+          depth,
+          maxDepth,
+          nextAncestors,
+          objectDepth + 1,
+          activeObjects,
+        ) as Record<string, unknown>,
+      };
+    } finally {
+      activeObjects.delete(value);
+    }
+  }
+
+  // Arbitrary plain object (e.g. entry.fields or nested json)
+  activeObjects.add(value);
+  try {
+    const cloned: Record<string, unknown> = {};
+    for (const key of Object.keys(value)) {
+      if (key === '__proto__') continue;
+      cloned[key] = hydrateValue(
+        value[key],
         entriesMap,
         assetsMap,
         depth,
         maxDepth,
-        nextAncestors,
-      ) as Record<string, unknown>,
-    };
+        ancestors,
+        objectDepth + 1,
+        activeObjects,
+      );
+    }
+    return cloned;
+  } finally {
+    activeObjects.delete(value);
   }
-
-  // Arbitrary plain object (e.g. entry.fields or nested json)
-  const cloned: Record<string, unknown> = {};
-  for (const key of Object.keys(value)) {
-    if (key === '__proto__') continue;
-    cloned[key] = hydrateValue(value[key], entriesMap, assetsMap, depth, maxDepth, ancestors);
-  }
-  return cloned;
 }
 
 /**
@@ -179,5 +229,7 @@ export function hydrateIncludes<T>(
     0,
     effectiveMaxDepth,
     new Set<string>(),
+    0,
+    new Set<object>(),
   ) as T;
 }

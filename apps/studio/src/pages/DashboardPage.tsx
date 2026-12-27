@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { REGULATOR_INFO } from '@cairn-cms/shared';
 import { AppShell } from '../components/AppShell';
@@ -29,27 +29,70 @@ export function DashboardPage() {
   const [blueprintsOpen, setBlueprintsOpen] = useState(false);
 
   const spaceSlug = activeSpace?.slug ?? '';
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    setBlueprintsOpen(false);
+  }, [spaceSlug]);
 
   const loadDashboard = useCallback(async () => {
-    if (!spaceSlug) return;
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    const seq = ++loadSeqRef.current;
+    setStats(null);
+    setRecentEntries([]);
+    setScheduledEntries([]);
     setLoading(true);
     setError(null);
     try {
       const [statsRes, entriesRes] = await Promise.all([
-        apiFetch<SpaceStatsDTO>(`/api/admin/spaces/${encodeURIComponent(spaceSlug)}/stats`),
+        apiFetch<SpaceStatsDTO>(`/api/admin/spaces/${encodeURIComponent(targetSpace)}/stats`),
         apiFetch<{ items: AdminEntryDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/entries?limit=50&skip=0`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/entries?limit=50&skip=0`,
         ),
       ]);
+      if (
+        !mountedRef.current ||
+        loadSeqRef.current !== seq ||
+        activeSpaceRef.current !== targetSpace
+      ) {
+        return;
+      }
       setStats(statsRes);
       setRecentEntries(entriesRes.items.slice(0, 8));
       setScheduledEntries(
         entriesRes.items.filter((e) => Boolean(e.scheduledPublishAt || e.scheduledUnpublishAt)),
       );
     } catch (err) {
+      if (
+        !mountedRef.current ||
+        loadSeqRef.current !== seq ||
+        activeSpaceRef.current !== targetSpace
+      ) {
+        return;
+      }
+      setStats(null);
+      setRecentEntries([]);
+      setScheduledEntries([]);
       setError(err instanceof Error ? err.message : 'Unable to load dashboard overview.');
     } finally {
-      setLoading(false);
+      if (
+        mountedRef.current &&
+        loadSeqRef.current === seq &&
+        activeSpaceRef.current === targetSpace
+      ) {
+        setLoading(false);
+      }
     }
   }, [spaceSlug]);
 

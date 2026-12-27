@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildPreviewUrl } from './format';
+import { buildPreviewUrl, isSafeRedirectPath } from './format';
 
 describe('buildPreviewUrl charity-starter route alignment', () => {
   it('maps fundraising_appeal to /appeals and policy_document to /about', () => {
@@ -50,5 +50,32 @@ describe('buildPreviewUrl charity-starter route alignment', () => {
     expect(
       buildPreviewUrl('javascript:alert(1)', 'news_story', 'test', 'en-GB', 'en-GB'),
     ).toBeNull();
+  });
+});
+
+describe('isSafeRedirectPath open-redirect hardening', () => {
+  it('rejects control-character, backslash, protocol-relative, and dot-segment bypasses', () => {
+    for (const malicious of [
+      '/\t/evil.com',
+      '/\n/evil.com',
+      '/\r/evil.com',
+      '/\x00/evil.com',
+      '/.//evil.com',
+      '/..//evil.com',
+      '//evil.com',
+      '/\\evil.com',
+      'https://evil.com/phish',
+      'javascript:alert(1)',
+    ]) {
+      expect(isSafeRedirectPath(malicious), `Should reject ${JSON.stringify(malicious)}`).toBe('/');
+    }
+  });
+
+  it('preserves safe relative paths with query strings and fragments', () => {
+    expect(isSafeRedirectPath('/entries/news_story?status=draft#top')).toBe(
+      '/entries/news_story?status=draft#top',
+    );
+    expect(isSafeRedirectPath('/media')).toBe('/media');
+    expect(isSafeRedirectPath(null)).toBe('/');
   });
 });

@@ -134,8 +134,8 @@ jobs:
           ./deploy/gcp/deploy-gcp.sh --help >/dev/null
           ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --dry-run >/dev/null
           ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --mode multi-tenant --dry-run >/dev/null
-          OUT="$(./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --external-db "postgresql://u:ci_super_secret@ep.neon.tech/cairn?sslmode=require" --dry-run)"
-          if printf '%s' "$OUT" | grep -q "ci_super_secret"; then
+          OUT="$(./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --external-db "postgresql://u:ci_super_secret@ep.neon.tech/cairn?sslmode=require&password=ci_query_secret&sslpassword=ci_ssl_secret" --dry-run)"
+          if printf '%s' "$OUT" | grep -Eq "ci_super_secret|ci_query_secret|ci_ssl_secret"; then
             echo "ERROR: --external-db secret leaked in --dry-run output" >&2
             exit 1
           fi

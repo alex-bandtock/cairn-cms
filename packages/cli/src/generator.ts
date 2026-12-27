@@ -351,6 +351,9 @@ export function generateTypesFromContentTypes(
     // Sort fields by ASCII codepoint order on field id and deduplicate any synthetic repeats
     const fieldMap = new Map<string, FieldDefinitionInput>();
     for (const f of rawFields) {
+      if (!f || typeof f !== 'object' || Array.isArray(f)) {
+        continue;
+      }
       const key = getFieldKey(f);
       if (!fieldMap.has(key)) {
         fieldMap.set(key, f);
@@ -362,8 +365,12 @@ export function generateTypesFromContentTypes(
     const lines: string[] = [];
 
     const ctDocParts: string[] = [];
-    if (ct.name) ctDocParts.push(sanitizeJsDocText(ct.name));
-    if (ct.description) ctDocParts.push(sanitizeJsDocText(ct.description));
+    if (typeof ct.name === 'string' && ct.name.length > 0) {
+      ctDocParts.push(sanitizeJsDocText(ct.name));
+    }
+    if (typeof ct.description === 'string' && ct.description.length > 0) {
+      ctDocParts.push(sanitizeJsDocText(ct.description));
+    }
     if (ctDocParts.length > 0) {
       lines.push(`/** ${ctDocParts.join(' — ')} */`);
     }
@@ -374,8 +381,12 @@ export function generateTypesFromContentTypes(
       lines.push(`export interface ${names.fieldsName} {`);
       for (const [fieldKey, field] of sortedFields) {
         const docParts: string[] = [];
-        if (field.name) docParts.push(sanitizeJsDocText(field.name));
-        if (field.helpText) docParts.push(sanitizeJsDocText(field.helpText));
+        if (typeof field.name === 'string' && field.name.length > 0) {
+          docParts.push(sanitizeJsDocText(field.name));
+        }
+        if (typeof field.helpText === 'string' && field.helpText.length > 0) {
+          docParts.push(sanitizeJsDocText(field.helpText));
+        }
         if (docParts.length > 0) {
           lines.push(`  /** ${docParts.join(' — ')} */`);
         }

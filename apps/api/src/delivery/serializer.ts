@@ -60,6 +60,7 @@ export function resolveEntryForDelivery(
   const resolvedLocales: Record<string, string> = {};
 
   for (const field of contentType.fields ?? []) {
+    if (!Object.prototype.hasOwnProperty.call(rawFields, field.id)) continue;
     const rawVal = rawFields[field.id];
     if (rawVal === undefined) continue;
 
@@ -90,10 +91,13 @@ export function resolveEntryForDelivery(
 
   const slugField = (contentType.fields ?? []).find((f) => f.type === 'slug');
   const resolvedSlug = slugField
-    ? typeof rawFields[slugField.id] === 'string'
+    ? Object.prototype.hasOwnProperty.call(rawFields, slugField.id) &&
+      typeof rawFields[slugField.id] === 'string'
       ? (rawFields[slugField.id] as string)
       : null
-    : entry.slug;
+    : isPreview
+      ? entry.slug
+      : entry.publishedSlug;
 
   return {
     sys: {

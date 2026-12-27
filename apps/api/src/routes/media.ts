@@ -98,9 +98,18 @@ export function createMediaRoutes(deps: {
     let contentType = asset.mimeType;
 
     if (transformParams.hasTransform) {
-      const transformed = await transformImage(raw, asset.mimeType, transformParams);
-      body = transformed.buffer;
-      contentType = transformed.contentType;
+      try {
+        const transformed = await transformImage(raw, asset.mimeType, transformParams);
+        body = transformed.buffer;
+        contentType = transformed.contentType;
+      } catch (err) {
+        if (err instanceof AppError) throw err;
+        throw new AppError(
+          422,
+          'INVALID_IMAGE',
+          'Stored image asset is corrupt or cannot be transformed',
+        );
+      }
     }
 
     const headers: Record<string, string> = {

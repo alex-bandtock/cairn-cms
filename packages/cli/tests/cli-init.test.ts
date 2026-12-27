@@ -195,4 +195,48 @@ describe('cairn init CLI', () => {
       await rm(tmpDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects newline/.env injection and snippet breakout payloads without writing files', async () => {
+    const cases: Array<{ name: string; args: string[] }> = [
+      {
+        name: 'newline in --url',
+        args: ['init', '--yes', '--url', 'http://localhost:3000/\nINJECTED_FROM_URL=pwned'],
+      },
+      {
+        name: 'carriage return in --url',
+        args: ['init', '--yes', '--url', 'http://localhost:3000/\rINJECTED=1'],
+      },
+      {
+        name: 'newline and quote in --space',
+        args: ['init', '--yes', '--space', "my-space'\nINJECTED_FROM_SPACE=pwned"],
+      },
+      {
+        name: 'quote breakout in --space',
+        args: ['init', '--yes', '--space', "foo'});evil();//"],
+      },
+      {
+        name: 'newline in --key',
+        args: ['init', '--yes', '--key', 'crn_live_123\nNODE_OPTIONS=--require=/tmp/evil.js'],
+      },
+      {
+        name: 'newline in --preview-key',
+        args: ['init', '--yes', '--preview-key', 'crn_prev_123\nEVIL=1'],
+      },
+    ];
+
+    for (const tc of cases) {
+      const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-init-inject-'));
+      try {
+        const buf = createBufferedIo(tmpDir);
+        const code = await runCli([...tc.args, '--dir', tmpDir], buf.io);
+        expect(code, `Expected failure for ${tc.name}`).toBe(1);
+        expect(buf.getStderr()).toContain('Error:');
+        for (const f of ['cairn.config.json', '.env.example', '.env']) {
+          await expect(stat(path.join(tmpDir, f))).rejects.toThrow();
+        }
+      } finally {
+        await rm(tmpDir, { recursive: true, force: true });
+      }
+    }
+  });
 });

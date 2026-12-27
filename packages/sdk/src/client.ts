@@ -163,7 +163,16 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
   }
 
   const customHeaders: Record<string, string> = config.headers ? { ...config.headers } : {};
-  const encodedSpace = encodeURIComponent(space);
+
+  function encodePathSegment(raw: unknown, paramName: string): string {
+    const value = requireNonEmptyString(raw, paramName);
+    if (value === '.' || value === '..') {
+      throw new TypeError(`${paramName} must not be a dot path segment ("." or "..")`);
+    }
+    return encodeURIComponent(value);
+  }
+
+  const encodedSpace = encodePathSegment(space, 'space');
 
   async function requestJson<T>(
     path: string,
@@ -346,29 +355,29 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
   const client: CairnClient = {
     getEntries,
 
-    getEntry<TFields = Record<string, unknown>>(
+    async getEntry<TFields = Record<string, unknown>>(
       id: string,
       options?: GetEntryOptions,
     ): Promise<CairnEntry<TFields> | null> {
-      return fetchSingleEntry<TFields>(`/entries/${encodeURIComponent(id)}`, options);
+      return fetchSingleEntry<TFields>(`/entries/${encodePathSegment(id, 'id')}`, options);
     },
 
-    getEntryBySlug<TFields = Record<string, unknown>>(
+    async getEntryBySlug<TFields = Record<string, unknown>>(
       contentType: string,
       slug: string,
       options?: GetEntryOptions,
     ): Promise<CairnEntry<TFields> | null> {
       return fetchSingleEntry<TFields>(
-        `/by-slug/${encodeURIComponent(contentType)}/${encodeURIComponent(slug)}`,
+        `/by-slug/${encodePathSegment(contentType, 'contentType')}/${encodePathSegment(slug, 'slug')}`,
         options,
       );
     },
 
-    getSingleton<TFields = Record<string, unknown>>(
+    async getSingleton<TFields = Record<string, unknown>>(
       apiId: string,
       options?: GetEntryOptions,
     ): Promise<CairnEntry<TFields> | null> {
-      return fetchSingleEntry<TFields>(`/singletons/${encodeURIComponent(apiId)}`, options);
+      return fetchSingleEntry<TFields>(`/singletons/${encodePathSegment(apiId, 'apiId')}`, options);
     },
 
     async getContentTypes(options?: { signal?: AbortSignal }): Promise<CairnContentType[]> {
@@ -386,7 +395,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
       options?: { signal?: AbortSignal },
     ): Promise<CairnContentType | null> {
       const envelope = await requestJson<SingleContentTypeEnvelope>(
-        `/content-types/${encodeURIComponent(apiId)}`,
+        `/content-types/${encodePathSegment(apiId, 'apiId')}`,
         undefined,
         options?.signal,
         true,
@@ -431,7 +440,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
         params.set('locale', locale);
       }
       const envelope = await requestJson<SingleAssetEnvelope>(
-        `/assets/${encodeURIComponent(assetId)}`,
+        `/assets/${encodePathSegment(assetId, 'assetId')}`,
         params,
         options?.signal,
         true,

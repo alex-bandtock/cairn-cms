@@ -1,4 +1,4 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { IconAlert } from './Icons';
 import { useLiveAnnouncer } from './LiveAnnouncer';
 
@@ -21,6 +21,7 @@ export interface FieldWrapperProps {
   error?: string | null;
   clientError?: string | null;
   badge?: React.ReactNode;
+  resetKey?: number;
   children: (controlProps: FieldControlProps) => React.ReactNode;
 }
 
@@ -48,11 +49,18 @@ export function FieldWrapper({
   error,
   clientError,
   badge,
+  resetKey,
   children,
 }: FieldWrapperProps) {
   const { announce } = useLiveAnnouncer();
   const [nativeInvalid, setNativeInvalid] = useState(false);
   const [nativeMessage, setNativeMessage] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (resetKey === undefined) return;
+    setNativeInvalid(false);
+    setNativeMessage(null);
+  }, [resetKey]);
 
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;

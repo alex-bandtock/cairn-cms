@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { WEBHOOK_EVENTS, type WebhookEvent } from '@cairn-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -83,41 +83,106 @@ export function IntegratePage() {
   const [loadingLogs, setLoadingLogs] = useState(false);
 
   const idPrefix = useId();
+  const mountedRef = useRef(true);
+  const activeSpaceRef = useRef(spaceSlug);
+  activeSpaceRef.current = spaceSlug;
+  const loadSeqRef = useRef(0);
+  const logsSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  const isCurrentSpace = useCallback(
+    (targetSpace: string) => mountedRef.current && activeSpaceRef.current === targetSpace,
+    [],
+  );
+
+  const resetSpaceState = useCallback(() => {
+    setApiKeys([]);
+    setContentTypes([]);
+    setWebhooks([]);
+    setPingResult({});
+    setPingingId(null);
+    setCreateKeyOpen(false);
+    setNewKeyName('');
+    setCreatingKey(false);
+    setKeyFormError(null);
+    setRevealedKey(null);
+    setRevealedSecret(null);
+    setLogsWebhook(null);
+    setDeliveries([]);
+    setLoadingLogs(false);
+    setEditingWebhook(null);
+    setWebhookModalOpen(false);
+    setSavingWh(false);
+    setWhError(null);
+    setRevokingKey(null);
+    setDeletingWebhook(null);
+    setBusyAction(false);
+    setError(null);
+  }, []);
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    logsSeqRef.current += 1;
+    resetSpaceState();
+  }, [spaceSlug, resetSpaceState]);
 
   const loadAll = useCallback(async () => {
-    if (!spaceSlug || !canReadIntegrate) {
+    const targetSpace = spaceSlug;
+    if (!targetSpace || !canReadIntegrate) {
+      resetSpaceState();
       setLoading(false);
       return;
     }
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setError(null);
     try {
       const [keysRes, typesRes] = await Promise.all([
         apiFetch<{ items: ApiKeyDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/api-keys`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/api-keys`,
         ),
         apiFetch<{ items: ContentTypeDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/content-types`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/content-types`,
         ),
       ]);
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
       setApiKeys(keysRes.items);
       setContentTypes(typesRes.items);
 
       // STRICT RBAC query gating: NEVER call GET /webhooks without webhooks.manage!
       if (canManageWebhooks) {
         const whRes = await apiFetch<{ items: WebhookDTO[] }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks`,
         );
+        if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+          return;
+        }
         setWebhooks(whRes.items);
       } else {
         setWebhooks([]);
       }
     } catch (err) {
+      if (loadSeqRef.current !== seq || !isCurrentSpace(targetSpace)) {
+        return;
+      }
+      setApiKeys([]);
+      setContentTypes([]);
+      setWebhooks([]);
       setError(err instanceof Error ? err.message : 'Unable to load integration settings.');
     } finally {
-      setLoading(false);
+      if (loadSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoading(false);
+      }
     }
-  }, [spaceSlug, canReadIntegrate, canManageWebhooks]);
+  }, [spaceSlug, canReadIntegrate, canManageWebhooks, resetSpaceState, isCurrentSpace]);
 
   useEffect(() => {
     void loadAll();
@@ -162,6 +227,8 @@ export function IntegratePage() {
 
   const handleCreateKey = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
     if (!newKeyName.trim()) {
       setKeyFormError('Enter a name for this API key.');
       return;
@@ -170,40 +237,53 @@ export function IntegratePage() {
     setKeyFormError(null);
     try {
       const res = await apiFetch<{ apiKey: ApiKeyDTO; key: string }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/api-keys`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/api-keys`,
         {
           method: 'POST',
           body: { name: newKeyName.trim(), type: newKeyType },
         },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       setApiKeys((prev) => [res.apiKey, ...prev]);
       setCreateKeyOpen(false);
       setNewKeyName('');
       setRevealedKey({ name: res.apiKey.name, type: res.apiKey.type, key: res.key });
       announce(`Created API key ${res.apiKey.name}`);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setKeyFormError(err instanceof StudioApiError ? err.message : 'Unable to create API key.');
     } finally {
-      setCreatingKey(false);
+      if (isCurrentSpace(targetSpace)) {
+        setCreatingKey(false);
+      }
     }
   };
 
   const handleRevokeKey = async () => {
-    if (!revokingKey) return;
+    const targetSpace = spaceSlug;
+    const targetKey = revokingKey;
+    if (!targetSpace || !targetKey) return;
+    if (targetKey.spaceId && activeSpace?.id && targetKey.spaceId !== activeSpace.id) {
+      return;
+    }
     setBusyAction(true);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/api-keys/${encodeURIComponent(revokingKey.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/api-keys/${encodeURIComponent(targetKey.id)}`,
         { method: 'DELETE' },
       );
-      setApiKeys((prev) => prev.filter((k) => k.id !== revokingKey.id));
-      announce(`Revoked API key ${revokingKey.name}`);
+      if (!isCurrentSpace(targetSpace)) return;
+      setApiKeys((prev) => prev.filter((k) => k.id !== targetKey.id));
+      announce(`Revoked API key ${targetKey.name}`);
       setRevokingKey(null);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to revoke API key.');
       setRevokingKey(null);
     } finally {
-      setBusyAction(false);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyAction(false);
+      }
     }
   };
 
@@ -227,6 +307,12 @@ export function IntegratePage() {
 
   const handleSaveWebhook = async (e: React.FormEvent) => {
     e.preventDefault();
+    const targetSpace = spaceSlug;
+    const targetWebhook = editingWebhook;
+    if (!targetSpace) return;
+    if (targetWebhook?.spaceId && activeSpace?.id && targetWebhook.spaceId !== activeSpace.id) {
+      return;
+    }
     setWhError(null);
     if (!whName.trim() || !whUrl.trim()) {
       setWhError('Name and endpoint URL are required.');
@@ -239,9 +325,9 @@ export function IntegratePage() {
 
     setSavingWh(true);
     try {
-      if (editingWebhook) {
+      if (targetWebhook) {
         const res = await apiFetch<{ webhook: WebhookDTO }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks/${encodeURIComponent(editingWebhook.id)}`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks/${encodeURIComponent(targetWebhook.id)}`,
           {
             method: 'PATCH',
             body: {
@@ -252,12 +338,13 @@ export function IntegratePage() {
             },
           },
         );
+        if (!isCurrentSpace(targetSpace)) return;
         setWebhooks((prev) => prev.map((w) => (w.id === res.webhook.id ? res.webhook : w)));
         setWebhookModalOpen(false);
         announce(`Updated webhook ${res.webhook.name}`);
       } else {
         const res = await apiFetch<{ webhook: WebhookDTO; signingSecret: string }>(
-          `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks`,
+          `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks`,
           {
             method: 'POST',
             body: {
@@ -268,12 +355,14 @@ export function IntegratePage() {
             },
           },
         );
+        if (!isCurrentSpace(targetSpace)) return;
         setWebhooks((prev) => [res.webhook, ...prev]);
         setWebhookModalOpen(false);
         setRevealedSecret({ name: res.webhook.name, secret: res.signingSecret });
         announce(`Created webhook ${res.webhook.name}`);
       }
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       if (err instanceof StudioApiError && err.code === 'SSRF_BLOCKED') {
         setWhError(
           'Endpoint URL blocked by SSRF protection (private, loopback, and cloud metadata addresses are disallowed).',
@@ -282,58 +371,88 @@ export function IntegratePage() {
         setWhError(err instanceof StudioApiError ? err.message : 'Unable to save webhook.');
       }
     } finally {
-      setSavingWh(false);
+      if (isCurrentSpace(targetSpace)) {
+        setSavingWh(false);
+      }
     }
   };
 
   const handleDeleteWebhook = async () => {
-    if (!deletingWebhook) return;
+    const targetSpace = spaceSlug;
+    const targetWebhook = deletingWebhook;
+    if (!targetSpace || !targetWebhook) return;
+    if (targetWebhook.spaceId && activeSpace?.id && targetWebhook.spaceId !== activeSpace.id) {
+      return;
+    }
     setBusyAction(true);
     try {
       await apiFetch(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks/${encodeURIComponent(deletingWebhook.id)}`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks/${encodeURIComponent(targetWebhook.id)}`,
         { method: 'DELETE' },
       );
-      setWebhooks((prev) => prev.filter((w) => w.id !== deletingWebhook.id));
-      announce(`Deleted webhook ${deletingWebhook.name}`);
+      if (!isCurrentSpace(targetSpace)) return;
+      setWebhooks((prev) => prev.filter((w) => w.id !== targetWebhook.id));
+      announce(`Deleted webhook ${targetWebhook.name}`);
       setDeletingWebhook(null);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to delete webhook.');
       setDeletingWebhook(null);
     } finally {
-      setBusyAction(false);
+      if (isCurrentSpace(targetSpace)) {
+        setBusyAction(false);
+      }
     }
   };
 
   const handleTestPing = async (wh: WebhookDTO) => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    if (wh.spaceId && activeSpace?.id && wh.spaceId !== activeSpace.id) {
+      return;
+    }
     setPingingId(wh.id);
     try {
       const res = await apiFetch<{ delivery: WebhookDeliveryDTO }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks/${encodeURIComponent(wh.id)}/test`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks/${encodeURIComponent(wh.id)}/test`,
         { method: 'POST' },
       );
+      if (!isCurrentSpace(targetSpace)) return;
       setPingResult((prev) => ({ ...prev, [wh.id]: res.delivery }));
       announce(`Test ping for ${wh.name}: ${res.delivery.status}`);
     } catch (err) {
+      if (!isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Test ping failed.');
     } finally {
-      setPingingId(null);
+      if (isCurrentSpace(targetSpace)) {
+        setPingingId(null);
+      }
     }
   };
 
   const openDeliveryLogs = async (wh: WebhookDTO) => {
+    const targetSpace = spaceSlug;
+    if (!targetSpace) return;
+    if (wh.spaceId && activeSpace?.id && wh.spaceId !== activeSpace.id) {
+      return;
+    }
+    const seq = ++logsSeqRef.current;
     setLogsWebhook(wh);
     setDeliveries([]);
     setLoadingLogs(true);
     try {
       const res = await apiFetch<{ items: WebhookDeliveryDTO[] }>(
-        `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/webhooks/${encodeURIComponent(wh.id)}/deliveries?limit=20`,
+        `/api/admin/spaces/${encodeURIComponent(targetSpace)}/webhooks/${encodeURIComponent(wh.id)}/deliveries?limit=20`,
       );
+      if (logsSeqRef.current !== seq || !isCurrentSpace(targetSpace)) return;
       setDeliveries(res.items);
     } catch (err) {
+      if (logsSeqRef.current !== seq || !isCurrentSpace(targetSpace)) return;
       setError(err instanceof StudioApiError ? err.message : 'Unable to load delivery logs.');
     } finally {
-      setLoadingLogs(false);
+      if (logsSeqRef.current === seq && isCurrentSpace(targetSpace)) {
+        setLoadingLogs(false);
+      }
     }
   };
 

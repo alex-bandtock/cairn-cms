@@ -34,33 +34,36 @@ import { requireMultiTenant } from '../auth/rbac.js';
 import { getUserSpaces } from '../tenancy/bootstrap.js';
 import { AppError, parseJsonBody } from '../errors.js';
 
+const noNul = (s: string) => !s.includes('\u0000');
+
 const spaceRequestSchema = z.object({
-  charityName: z.string().trim().min(2).max(140),
-  requestedSlug: z.string().trim().optional(),
-  desiredSlug: z.string().trim().optional(),
+  charityName: z.string().trim().min(2).max(140).refine(noNul, 'Must not contain NUL bytes'),
+  requestedSlug: z.string().trim().refine(noNul, 'Must not contain NUL bytes').optional(),
+  desiredSlug: z.string().trim().refine(noNul, 'Must not contain NUL bytes').optional(),
   regulator: charityRegulatorSchema,
-  charityNumber: z.string().trim().min(1).max(64),
-  contactName: z.string().trim().min(2).max(120),
-  contactEmail: z.string().trim().email(),
+  charityNumber: z.string().trim().min(1).max(64).refine(noNul, 'Must not contain NUL bytes'),
+  contactName: z.string().trim().min(2).max(120).refine(noNul, 'Must not contain NUL bytes'),
+  contactEmail: z.string().trim().email().refine(noNul, 'Must not contain NUL bytes'),
   websiteUrl: z
     .string()
     .trim()
     .url()
+    .refine(noNul, 'Must not contain NUL bytes')
     .refine((v) => v.startsWith('http://') || v.startsWith('https://'), {
       message: 'Website URL must use http:// or https://',
     })
     .optional()
     .or(z.literal('')),
-  notes: z.string().trim().max(2000).optional(),
-  website_hp: z.string().optional(),
-  honeypot: z.string().optional(),
+  notes: z.string().trim().max(2000).refine(noNul, 'Must not contain NUL bytes').optional(),
+  website_hp: z.string().refine(noNul, 'Must not contain NUL bytes').optional(),
+  honeypot: z.string().refine(noNul, 'Must not contain NUL bytes').optional(),
 });
 
 const acceptInviteBodySchema = z
   .object({
-    name: z.string().trim().min(1).max(120).optional(),
-    email: z.string().trim().email().optional(),
-    password: z.string().min(8).max(128).optional(),
+    name: z.string().trim().min(1).max(120).refine(noNul, 'Must not contain NUL bytes').optional(),
+    email: z.string().trim().email().refine(noNul, 'Must not contain NUL bytes').optional(),
+    password: z.string().min(8).max(128).refine(noNul, 'Must not contain NUL bytes').optional(),
   })
   .optional();
 
@@ -74,7 +77,7 @@ export function createPublicSpaceRequestRoutes(deps: {
 
   // POST /api/public/space-requests
   app.post('/space-requests', requireMultiTenant(env), async (c) => {
-    const ip = getClientIp(c);
+    const ip = getClientIp(c, env.TRUST_PROXY_HOPS);
     rateLimiter.assertAllowed(`space-req:flood:${ip}`, 30, 15 * 60 * 1000);
 
     const body = await parseJsonBody(c, spaceRequestSchema);
@@ -400,7 +403,11 @@ export function createInvitePublicRoutes(deps: { db: CairnDb; env: Env }) {
             name: body.name,
             passwordHash: prehashedPassword,
             isSuperAdmin: false,
-            emailVerifiedAt: invite.email ? now : null,
+            // Never mark invite-created accounts as email-verified: possessing an
+            // invite URL returned to a tenant admin does not prove mailbox ownership.
+            // Only Magic Link consumption, verified Google OAuth, or server bootstrap
+            // may set emailVerifiedAt.
+            emailVerifiedAt: null,
           })
           .returning();
         targetUser = insertedUsers[0]!;

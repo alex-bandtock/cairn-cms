@@ -18,6 +18,7 @@ import {
   type AssetDTO,
 } from '../media/service.js';
 import { AppError, conflict, notFound, quotaExceeded } from '../errors.js';
+import { clampSafeLimit, clampSafeSkip } from '../utils/request-validation.js';
 import {
   buildContentTypeLookupCondition,
   findContentTypeByIdOrApiId,
@@ -144,8 +145,8 @@ export async function listEntries(
   limit: number;
   skip: number;
 }> {
-  const limit = Math.min(100, Math.max(1, query.limit ?? 20));
-  const skip = Math.max(0, query.skip ?? 0);
+  const limit = clampSafeLimit(query.limit, 20);
+  const skip = clampSafeSkip(query.skip);
 
   const conditions = [eq(entries.spaceId, space.id)];
 
@@ -349,6 +350,7 @@ export async function createEntry(
           spaceId: space.id,
           contentTypeId: ct.id,
           slug: resolvedSlug,
+          publishedSlug: null,
           status: 'draft',
           fields: validated.fields,
           publishedFields: null,
@@ -637,6 +639,7 @@ export async function publishEntry(
           fields: validated.fields,
           publishedFields: validated.fields,
           slug: validated.slug,
+          publishedSlug: validated.slug,
           version: nextVersion,
           publishedVersion: nextVersion,
           firstPublishedAt: existing.firstPublishedAt ?? now,
@@ -678,9 +681,12 @@ export async function publishEntry(
       return { entry: saved, ct };
     });
   } catch (err) {
-    if (isUniqueViolation(err, 'entries_space_type_slug_active_uidx')) {
+    if (
+      isUniqueViolation(err, 'entries_space_type_slug_active_uidx') ||
+      isUniqueViolation(err, 'entries_space_type_published_slug_uidx')
+    ) {
       throw conflict(
-        'An active entry with this slug already exists for this content type',
+        'An active or published entry with this slug already exists for this content type',
         'SLUG_ALREADY_TAKEN',
       );
     }
@@ -781,6 +787,7 @@ export async function unpublishEntry(
         .set({
           status: 'draft',
           publishedFields: null,
+          publishedSlug: null,
           publishedVersion: null,
           publishedAt: null,
           publishedSearchText: '',
@@ -885,6 +892,7 @@ export async function archiveEntry(
       .set({
         status: 'archived',
         publishedFields: null,
+        publishedSlug: null,
         publishedVersion: null,
         publishedAt: null,
         publishedSearchText: '',
@@ -1198,6 +1206,7 @@ export async function rollbackEntryRevision(
 
       if (shouldPublish) {
         updateValues.publishedFields = validated.fields;
+        updateValues.publishedSlug = hasSlugField ? validated.slug : existing.slug;
         updateValues.publishedVersion = nextVersion;
         updateValues.firstPublishedAt = existing.firstPublishedAt ?? now;
         updateValues.publishedAt = now;
@@ -1240,9 +1249,12 @@ export async function rollbackEntryRevision(
       return { entry: saved, ct, didPublish: shouldPublish };
     });
   } catch (err) {
-    if (isUniqueViolation(err, 'entries_space_type_slug_active_uidx')) {
+    if (
+      isUniqueViolation(err, 'entries_space_type_slug_active_uidx') ||
+      isUniqueViolation(err, 'entries_space_type_published_slug_uidx')
+    ) {
       throw conflict(
-        'An active entry with this slug already exists for this content type',
+        'An active or published entry with this slug already exists for this content type',
         'SLUG_ALREADY_TAKEN',
       );
     }

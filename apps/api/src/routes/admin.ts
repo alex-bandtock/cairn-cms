@@ -38,6 +38,12 @@ import {
   updateEntry,
 } from '../content/entries-service.js';
 import type { ContentEventEmitter } from '../content/types.js';
+import {
+  assertNoNulBytesInQuery,
+  isValidPostgresIsoDatetime,
+  parseBoundedLimit,
+  parseBoundedSkip,
+} from '../utils/request-validation.js';
 
 const safeChangeSummarySchema = z
   .string()
@@ -91,10 +97,18 @@ const publishEntrySchema = z
   })
   .strict();
 
+const pgSafeIsoDatetimeSchema = z
+  .string()
+  .datetime({ offset: true })
+  .refine(
+    isValidPostgresIsoDatetime,
+    'Datetime must be a valid ISO-8601 timestamp with ±14:00 max offset and UTC year between 0001 and 9999',
+  );
+
 const scheduleEntrySchema = z
   .object({
-    scheduledPublishAt: z.string().datetime({ offset: true }).nullable().optional(),
-    scheduledUnpublishAt: z.string().datetime({ offset: true }).nullable().optional(),
+    scheduledPublishAt: pgSafeIsoDatetimeSchema.nullable().optional(),
+    scheduledUnpublishAt: pgSafeIsoDatetimeSchema.nullable().optional(),
   })
   .strict()
   .refine(
@@ -271,16 +285,7 @@ export function createContentAdminRoutes(deps: {
 
   // --- Entries ---
   app.get('/entries', requireCapability('entries.read'), async (c) => {
-    const sp = new URL(c.req.url).searchParams;
-    for (const [key, value] of sp.entries()) {
-      if (key.includes('\u0000') || value.includes('\u0000')) {
-        throw new AppError(
-          400,
-          'BAD_REQUEST',
-          'Query parameters must not contain NUL bytes',
-        );
-      }
-    }
+    assertNoNulBytesInQuery(c.req.url);
     const space = c.get('space')!;
     const contentType =
       c.req.query('contentType')?.trim() ||
@@ -304,10 +309,8 @@ export function createContentAdminRoutes(deps: {
     }
 
     const q = c.req.query('q')?.trim() || undefined;
-    const rawLimit = c.req.query('limit');
-    const rawSkip = c.req.query('skip');
-    const limit = rawLimit ? Number.parseInt(rawLimit, 10) || 20 : 20;
-    const skip = rawSkip ? Number.parseInt(rawSkip, 10) || 0 : 0;
+    const limit = parseBoundedLimit(c.req.query('limit'), 20);
+    const skip = parseBoundedSkip(c.req.query('skip'));
 
     const result = await listEntries(db, space, {
       contentType,

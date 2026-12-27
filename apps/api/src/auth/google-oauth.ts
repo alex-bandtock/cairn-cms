@@ -1,7 +1,13 @@
 import crypto from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
 import type { CairnDb } from '../db/index.js';
-import { oauthAccounts, oauthStates, users, type UserRow } from '../db/schema.js';
+import {
+  oauthAccounts,
+  oauthStates,
+  sessions,
+  users,
+  type UserRow,
+} from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import { generateSecureToken } from './session.js';
 import { AppError } from '../errors.js';
@@ -287,43 +293,53 @@ export async function completeGoogleOAuth(params: {
     };
   }
 
-  // 2. Link to existing invited/registered user by verified email (never auto-register)
-  const existingUsers = await params.db
-    .select()
-    .from(users)
-    .where(eq(users.email, normalizedEmail))
-    .limit(1);
+  // 2. Link to existing invited/registered user by verified email (never auto-register).
+  // Atomically neutralize any unverified squatter password & pre-existing sessions
+  // when transitioning an unverified account (emailVerifiedAt === null) to verified.
+  const linkedUser = await params.db.transaction(async (tx) => {
+    const existingUsers = await tx
+      .select()
+      .from(users)
+      .where(eq(users.email, normalizedEmail))
+      .for('update')
+      .limit(1);
 
-  const existingUser = existingUsers[0];
-  if (!existingUser) {
-    return {
-      user: null,
-      redirectTo: sanitizeRedirectPath(stateRow.redirectTo),
-    };
-  }
+    const existingUser = existingUsers[0];
+    if (!existingUser) {
+      return null;
+    }
 
-  await params.db
-    .insert(oauthAccounts)
-    .values({
-      userId: existingUser.id,
-      provider: 'google',
-      providerAccountId: profile.sub,
-      email: normalizedEmail,
-    })
-    .onConflictDoNothing();
+    await tx
+      .insert(oauthAccounts)
+      .values({
+        userId: existingUser.id,
+        provider: 'google',
+        providerAccountId: profile.sub,
+        email: normalizedEmail,
+      })
+      .onConflictDoNothing();
 
-  const updated = await params.db
-    .update(users)
-    .set({
-      emailVerifiedAt: existingUser.emailVerifiedAt ?? now,
-      avatarUrl: existingUser.avatarUrl ?? profile.picture ?? null,
-      updatedAt: now,
-    })
-    .where(eq(users.id, existingUser.id))
-    .returning();
+    const wasUnverified = existingUser.emailVerifiedAt === null;
+    if (wasUnverified) {
+      await tx.delete(sessions).where(eq(sessions.userId, existingUser.id));
+    }
+
+    const updated = await tx
+      .update(users)
+      .set({
+        emailVerifiedAt: existingUser.emailVerifiedAt ?? now,
+        ...(wasUnverified ? { passwordHash: null } : {}),
+        avatarUrl: existingUser.avatarUrl ?? profile.picture ?? null,
+        updatedAt: now,
+      })
+      .where(eq(users.id, existingUser.id))
+      .returning();
+
+    return updated[0] ?? existingUser;
+  });
 
   return {
-    user: updated[0] ?? existingUser,
+    user: linkedUser,
     redirectTo: sanitizeRedirectPath(stateRow.redirectTo),
   };
 }

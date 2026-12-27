@@ -93,21 +93,60 @@ require_value() {
   fi
 }
 
-# Redact userinfo credentials from a PostgreSQL connection URL before displaying.
+# Redact userinfo and sensitive query parameter values from a PostgreSQL URL before displaying.
 redact_db_url() {
   local raw="$1"
   if [[ "$raw" == *"://"* ]]; then
     local scheme="${raw%%://*}"
     local rest="${raw#*://}"
-    local authority="${rest%%[/?]*}"
+    local authority="${rest%%[/?#]*}"
     local suffix="${rest#"$authority"}"
     if [[ "$authority" == *"@"* ]]; then
       local hostport="${authority##*@}"
-      printf '%s://<REDACTED>@%s%s' "$scheme" "$hostport" "$suffix"
+      local fragment=""
+      if [[ "$suffix" == *"#"* ]]; then
+        suffix="${suffix%%#*}"
+        fragment="#<REDACTED>"
+      fi
+      if [[ "$suffix" == *"?"* ]]; then
+        local path_part="${suffix%%\?*}"
+        local query_part="${suffix#*\?}"
+        local redacted_query=""
+        local pair key val key_lower
+        local -a qpairs=()
+        IFS='&' read -r -a qpairs <<< "$query_part"
+        for pair in "${qpairs[@]}"; do
+          [[ -z "$pair" ]] && continue
+          if [[ "$pair" == *"="* ]]; then
+            key="${pair%%=*}"
+            val="${pair#*=}"
+            key_lower="${key,,}"
+            case "$key_lower" in
+              sslmode|host|schema|connect_timeout|application_name|channel_binding|target_session_attrs)
+                redacted_query+="${redacted_query:+&}${key}=${val}"
+                ;;
+              *)
+                redacted_query+="${redacted_query:+&}${key}=<REDACTED>"
+                ;;
+            esac
+          else
+            redacted_query+="${redacted_query:+&}<REDACTED>"
+          fi
+        done
+        suffix="${path_part}?${redacted_query}"
+      fi
+      printf '%s://<REDACTED>@%s%s%s' "$scheme" "$hostport" "$suffix" "$fragment"
       return 0
     fi
   fi
   printf '<REDACTED_DATABASE_URL>'
+}
+
+yaml_quote() {
+  local v="$1"
+  v="${v//\\/\\\\}"
+  v="${v//\"/\\\"}"
+  printf '"%s"' "$v"
 }
 
 while [[ $# -gt 0 ]]; do
@@ -229,8 +268,21 @@ if [[ "$MIN_INSTANCES" -gt "$MAX_INSTANCES" ]]; then
   die "--min-instances (${MIN_INSTANCES}) cannot exceed --max-instances (${MAX_INSTANCES})"
 fi
 
-if [[ -n "$APP_URL" ]] && ! [[ "$APP_URL" =~ ^https?:// ]]; then
-  die "--app-url must start with http:// or https:// (got: ${APP_URL})"
+if [[ -n "$APP_URL" ]]; then
+  if [[ "$APP_URL" =~ [[:cntrl:]] ]]; then
+    die "--app-url must not contain control characters."
+  fi
+  if ! [[ "$APP_URL" =~ ^https?:// ]]; then
+    die "--app-url must start with http:// or https:// (got: ${APP_URL})"
+  fi
+fi
+
+if [[ -z "${SPACE_NAME//[[:space:]]/}" ]]; then
+  die "--space-name cannot be empty."
+fi
+
+if [[ "$SPACE_NAME" =~ [[:cntrl:]] ]]; then
+  die "--space-name must not contain control characters or newlines."
 fi
 
 if ! [[ "$SPACE_SLUG" =~ ^[a-z0-9]+(-[a-z0-9]+)*$ ]]; then
@@ -339,8 +391,8 @@ if [[ "$DRY_RUN" == "true" ]]; then
  Env Vars          : NODE_ENV=production, CAIRN_MODE=${MODE}, STORAGE_DRIVER=gcs,
                      GCS_BUCKET=${MEDIA_BUCKET}, INTERNAL_SCHEDULER_ENABLED=false,
                      AUTO_MIGRATE=true, WEBHOOK_ALLOW_PRIVATE_URLS=false,
-                     DEFAULT_SPACE_SLUG=${SPACE_SLUG}, DEFAULT_SPACE_NAME=${SPACE_NAME},
-                     APP_URL=${APP_URL_PLAN}
+                     TRUST_PROXY_HOPS=1, DEFAULT_SPACE_SLUG=${SPACE_SLUG},
+                     DEFAULT_SPACE_NAME=${SPACE_NAME}, APP_URL=${APP_URL_PLAN}
  Cloud Scheduler   : ${SCHEDULER_JOB} (${SCHEDULER_SCHEDULE}, ${TIMEZONE})
                      POST <SERVICE_URL>/api/internal/cron/publish-scheduled
                      Headers: Authorization: Bearer <CRON_SECRET>, Content-Type: application/json
@@ -535,30 +587,33 @@ if ! secret_has_enabled_version "$SECRET_CRON"; then
 fi
 
 log "7/9 Deploying Cloud Run service '${SERVICE_NAME}' in ${REGION}..."
-# Use ^@^ delimiter so SPACE_NAME with commas or spaces is safely encoded.
-ENV_PAIRS=(
-  "NODE_ENV=production"
-  "CAIRN_MODE=${MODE}"
-  "STORAGE_DRIVER=gcs"
-  "GCS_BUCKET=${MEDIA_BUCKET}"
-  "INTERNAL_SCHEDULER_ENABLED=false"
-  "AUTO_MIGRATE=true"
-  "WEBHOOK_ALLOW_PRIVATE_URLS=false"
-  "DEFAULT_SPACE_SLUG=${SPACE_SLUG}"
-  "DEFAULT_SPACE_NAME=${SPACE_NAME}"
-)
-if [[ -n "$APP_URL" ]]; then
-  ENV_PAIRS+=("APP_URL=${APP_URL}")
-fi
-
-ENV_JOINED=""
-for pair in "${ENV_PAIRS[@]}"; do
-  if [[ -z "$ENV_JOINED" ]]; then
-    ENV_JOINED="$pair"
-  else
-    ENV_JOINED="${ENV_JOINED}@${pair}"
+# Write Cloud Run env vars to a temporary YAML file (chmod 600) so arbitrary
+# characters in SPACE_NAME (such as '@', ',', '"', '&', spaces) are encoded safely
+# without delimiter splitting or env-var injection.
+ENV_VARS_FILE="$(mktemp "${TMPDIR:-/tmp}/cairn-gcp-env.XXXXXX.yaml")"
+chmod 600 "$ENV_VARS_FILE"
+cleanup_env_file() {
+  if [[ -n "${ENV_VARS_FILE:-}" ]]; then
+    rm -f "$ENV_VARS_FILE"
   fi
-done
+}
+trap cleanup_env_file EXIT
+
+{
+  printf 'NODE_ENV: %s\n' "$(yaml_quote "production")"
+  printf 'CAIRN_MODE: %s\n' "$(yaml_quote "$MODE")"
+  printf 'STORAGE_DRIVER: %s\n' "$(yaml_quote "gcs")"
+  printf 'GCS_BUCKET: %s\n' "$(yaml_quote "$MEDIA_BUCKET")"
+  printf 'INTERNAL_SCHEDULER_ENABLED: %s\n' "$(yaml_quote "false")"
+  printf 'AUTO_MIGRATE: %s\n' "$(yaml_quote "true")"
+  printf 'WEBHOOK_ALLOW_PRIVATE_URLS: %s\n' "$(yaml_quote "false")"
+  printf 'TRUST_PROXY_HOPS: %s\n' "$(yaml_quote "1")"
+  printf 'DEFAULT_SPACE_SLUG: %s\n' "$(yaml_quote "$SPACE_SLUG")"
+  printf 'DEFAULT_SPACE_NAME: %s\n' "$(yaml_quote "$SPACE_NAME")"
+  if [[ -n "$APP_URL" ]]; then
+    printf 'APP_URL: %s\n' "$(yaml_quote "$APP_URL")"
+  fi
+} > "$ENV_VARS_FILE"
 
 RUN_ARGS=(
   run deploy "$SERVICE_NAME"
@@ -575,7 +630,7 @@ RUN_ARGS=(
   --min-instances="$MIN_INSTANCES"
   --max-instances="$MAX_INSTANCES"
   --timeout=60s
-  --set-env-vars="^@^${ENV_JOINED}"
+  --env-vars-file="$ENV_VARS_FILE"
   --set-secrets="DATABASE_URL=${SECRET_DB}:latest,SESSION_SECRET=${SECRET_SESSION}:latest,CRON_SECRET=${SECRET_CRON}:latest"
   --quiet
 )

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useId, useState } from 'react';
+import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
@@ -30,27 +30,60 @@ export function InviteAcceptPage() {
   );
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[]>>({});
   const idPrefix = useId();
+  const mountedRef = useRef(true);
+  const tokenRef = useRef(token);
+  tokenRef.current = token;
+  const loadSeqRef = useRef(0);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    loadSeqRef.current += 1;
+    setInspect(null);
+    setLoadError(null);
+    setSubmitError(null);
+    setConflictType(null);
+    setFieldErrors({});
+    setEmail('');
+    setBusy(false);
+  }, [token]);
 
   const loadInvite = useCallback(async () => {
+    const targetToken = token;
+    const seq = ++loadSeqRef.current;
     setLoading(true);
     setLoadError(null);
     try {
       const data = await apiFetch<PublicInviteInspectDTO>(
-        `/api/invites/${encodeURIComponent(token)}`,
+        `/api/invites/${encodeURIComponent(targetToken)}`,
         { skipUnauthorizedHandler: true },
       );
+      if (!mountedRef.current || loadSeqRef.current !== seq || tokenRef.current !== targetToken) {
+        return;
+      }
       setInspect(data);
       if (data.invite.email) {
         setEmail(data.invite.email);
       }
     } catch (err) {
+      if (!mountedRef.current || loadSeqRef.current !== seq || tokenRef.current !== targetToken) {
+        return;
+      }
+      setInspect(null);
       setLoadError(
         err instanceof StudioApiError
           ? err.message
           : 'Unable to load this invitation link.',
       );
     } finally {
-      setLoading(false);
+      if (mountedRef.current && loadSeqRef.current === seq && tokenRef.current === targetToken) {
+        setLoading(false);
+      }
     }
   }, [token]);
 
@@ -60,6 +93,7 @@ export function InviteAcceptPage() {
 
   const handleAccept = async (e?: React.FormEvent) => {
     e?.preventDefault();
+    const targetToken = token;
     if (!inspect) return;
     setSubmitError(null);
     setFieldErrors({});
@@ -80,16 +114,18 @@ export function InviteAcceptPage() {
         space: SpaceRowDTO;
         role: string;
         spaces: UserSpaceDTO[];
-      }>(`/api/invites/${encodeURIComponent(token)}/accept`, {
+      }>(`/api/invites/${encodeURIComponent(targetToken)}/accept`, {
         method: 'POST',
         body,
         skipUnauthorizedHandler: true,
       });
 
+      if (!mountedRef.current || tokenRef.current !== targetToken) return;
       hydrateSession({ user: res.user, spaces: res.spaces }, res.space.slug);
       announce(`Joined ${res.space.name}`);
       navigate('/', { replace: true });
     } catch (err) {
+      if (!mountedRef.current || tokenRef.current !== targetToken) return;
       if (err instanceof StudioApiError) {
         if (err.code === 'ALREADY_A_MEMBER') {
           setConflictType('already_member');
@@ -102,7 +138,9 @@ export function InviteAcceptPage() {
         setSubmitError('Unable to accept this invitation.');
       }
     } finally {
-      setBusy(false);
+      if (mountedRef.current && tokenRef.current === targetToken) {
+        setBusy(false);
+      }
     }
   };
 

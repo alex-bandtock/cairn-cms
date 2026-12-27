@@ -99,6 +99,39 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
         res.end(JSON.stringify({ wrong: true }));
         return;
       }
+      if (url.pathname === '/api/v1/spaces/null-field/content-types') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            items: [{ apiId: 'test', name: 12345, fields: [null] }],
+          }),
+        );
+        return;
+      }
+      if (url.pathname === '/api/v1/spaces/nonstring-meta/content-types') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        res.end(
+          JSON.stringify({
+            items: [
+              {
+                apiId: 'odd_meta',
+                name: 12345,
+                description: { not: 'a string' },
+                fields: [
+                  {
+                    id: 'title',
+                    name: 999,
+                    helpText: ['not', 'a', 'string'],
+                    type: 'short_text',
+                    required: true,
+                  },
+                ],
+              },
+            ],
+          }),
+        );
+        return;
+      }
       if (url.pathname === '/api/v1/spaces/demo-charity/content-types') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(
@@ -231,6 +264,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
         ['boom', 'HTTP 500'],
         ['bad-json', 'Malformed JSON'],
         ['bad-shape', 'Invalid content-types response'],
+        ['null-field', 'Invalid content-types response'],
       ] as const) {
         const res = await runBin(
           ['typegen', '--url', mockUrl, '--space', space, '--key', secretKey],
@@ -238,8 +272,29 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
         );
         expect(res.exitCode, `space=${space} should fail`).toBe(1);
         expect(res.stderr).toContain(expected);
+        expect(res.stderr).not.toContain('TypeError');
         expect(res.stderr).not.toContain(secretKey);
       }
+
+      const nonStringMetaOut = path.join(tmpDir, 'nonstring-meta.ts');
+      const nonStringRes = await runBin(
+        [
+          'typegen',
+          '--url',
+          mockUrl,
+          '--space',
+          'nonstring-meta',
+          '--key',
+          secretKey,
+          '--out',
+          nonStringMetaOut,
+        ],
+        { cwd: tmpDir },
+      );
+      expect(nonStringRes.exitCode, nonStringRes.stderr).toBe(0);
+      const nonStringCode = await readFile(nonStringMetaOut, 'utf8');
+      expect(nonStringCode).toContain('export interface OddMetaFields');
+      expect(nonStringCode).toContain('title: string;');
 
       const deadPort = await getFreePort();
       const unreachable = await runBin(

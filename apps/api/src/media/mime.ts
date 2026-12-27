@@ -707,6 +707,122 @@ function isSafeCsvText(text: string): boolean {
   return trimmedLower.length > 0;
 }
 
+const MAX_ZIP_ENTRIES_SCAN = 10_000;
+
+const OOXML_REQUIRED_PREFIX: Record<string, string> = {
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'word/',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'xl/',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'ppt/',
+};
+
+function extractZipEntryNames(buffer: Buffer): Set<string> | null {
+  const len = buffer.byteLength;
+  if (len < 22) return null;
+
+  // Require an authoritative End of Central Directory (EOCD) record (PK\x05\x06)
+  // whose comment ends exactly at EOF (rejecting trailing-byte polyglots and truncated blobs).
+  const minEocdOffset = Math.max(0, len - 22 - 65_535);
+  let eocdOffset = -1;
+  for (let i = len - 22; i >= minEocdOffset; i -= 1) {
+    if (
+      buffer[i] === 0x50 &&
+      buffer[i + 1] === 0x4b &&
+      buffer[i + 2] === 0x05 &&
+      buffer[i + 3] === 0x06
+    ) {
+      const commentLen = buffer.readUInt16LE(i + 20);
+      if (i + 22 + commentLen === len) {
+        eocdOffset = i;
+        break;
+      }
+    }
+  }
+
+  if (eocdOffset === -1) {
+    return null;
+  }
+
+  const diskNumber = buffer.readUInt16LE(eocdOffset + 4);
+  const cdStartDisk = buffer.readUInt16LE(eocdOffset + 6);
+  const diskEntries = buffer.readUInt16LE(eocdOffset + 8);
+  const entryCount = buffer.readUInt16LE(eocdOffset + 10);
+  const cdSize = buffer.readUInt32LE(eocdOffset + 12);
+  const cdOffset = buffer.readUInt32LE(eocdOffset + 16);
+
+  if (
+    diskNumber !== 0 ||
+    cdStartDisk !== 0 ||
+    diskEntries !== entryCount ||
+    entryCount === 0 ||
+    entryCount > MAX_ZIP_ENTRIES_SCAN ||
+    cdOffset + cdSize > eocdOffset
+  ) {
+    return null;
+  }
+
+  const names = new Set<string>();
+  let pos = cdOffset;
+  const cdEnd = cdOffset + cdSize;
+  for (let idx = 0; idx < entryCount; idx += 1) {
+    if (pos + 46 > cdEnd) {
+      return null;
+    }
+    if (buffer.readUInt32LE(pos) !== 0x02014b50) {
+      return null;
+    }
+    const nameLen = buffer.readUInt16LE(pos + 28);
+    const extraLen = buffer.readUInt16LE(pos + 30);
+    const commentLen = buffer.readUInt16LE(pos + 32);
+    const localHeaderOffset = buffer.readUInt32LE(pos + 42);
+    const nextPos = pos + 46 + nameLen + extraLen + commentLen;
+    if (nextPos > cdEnd) {
+      return null;
+    }
+
+    // Verify each Central Directory entry points to a valid in-bounds Local File Header (PK\x03\x04)
+    if (
+      localHeaderOffset + 30 > cdOffset ||
+      buffer.readUInt32LE(localHeaderOffset) !== 0x04034b50
+    ) {
+      return null;
+    }
+    const lfhNameLen = buffer.readUInt16LE(localHeaderOffset + 26);
+    const lfhExtraLen = buffer.readUInt16LE(localHeaderOffset + 28);
+    if (localHeaderOffset + 30 + lfhNameLen + lfhExtraLen > cdOffset) {
+      return null;
+    }
+
+    const name = buffer.subarray(pos + 46, pos + 46 + nameLen).toString('utf8');
+    names.add(name);
+    pos = nextPos;
+  }
+
+  if (pos !== cdEnd || names.size === 0) {
+    return null;
+  }
+
+  return names;
+}
+
+function isValidOoxmlArchive(buffer: Buffer, ooxmlMime: string): boolean {
+  const requiredPrefix = OOXML_REQUIRED_PREFIX[ooxmlMime];
+  if (!requiredPrefix) return false;
+
+  const entryNames = extractZipEntryNames(buffer);
+  if (!entryNames) return false;
+
+  if (!entryNames.has('[Content_Types].xml')) {
+    return false;
+  }
+
+  for (const name of entryNames) {
+    if (name.startsWith(requiredPrefix) && name.length > requiredPrefix.length) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function detectAndValidateMime(
   buffer: Buffer,
   declaredMime?: string | null,
@@ -741,11 +857,11 @@ export function detectAndValidateMime(
     ) {
       resolvedOoxml = EXT_TO_OOXML[ext]!;
     }
-    if (!resolvedOoxml) {
+    if (!resolvedOoxml || !isValidOoxmlArchive(buffer, resolvedOoxml)) {
       throw new AppError(
         415,
         'UNSUPPORTED_MEDIA_TYPE',
-        'Only Word (.docx), Excel (.xlsx), and PowerPoint (.pptx) Office documents are allowed for ZIP-based formats',
+        'Only valid Word (.docx), Excel (.xlsx), and PowerPoint (.pptx) Office documents are allowed for ZIP-based formats',
       );
     }
     return resolvedOoxml;

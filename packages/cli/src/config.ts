@@ -71,21 +71,44 @@ export async function loadCairnConfigFile(
   return parsed as CairnConfigFile;
 }
 
+const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
+const SPACE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
 export function validateHttpUrl(rawUrl: string): string {
+  if (CONTROL_CHAR_RE.test(rawUrl)) {
+    throw new Error('Invalid Cairn CMS URL: must not contain control characters or newlines.');
+  }
+  const trimmed = rawUrl.trim();
   let parsed: URL;
   try {
-    parsed = new URL(rawUrl);
+    parsed = new URL(trimmed);
   } catch {
-    throw new Error(`Invalid Cairn CMS URL "${rawUrl}". Expected an http:// or https:// URL.`);
+    throw new Error(`Invalid Cairn CMS URL "${trimmed}". Expected an http:// or https:// URL.`);
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(
-      `Invalid Cairn CMS URL "${rawUrl}". Protocol must be http: or https:.`,
+      `Invalid Cairn CMS URL "${trimmed}". Protocol must be http: or https:.`,
     );
   }
 
-  return rawUrl.replace(/\/+$/, '');
+  return trimmed.replace(/\/+$/, '');
+}
+
+export function validateSpaceSlug(rawSpace: string): string {
+  if (CONTROL_CHAR_RE.test(rawSpace) || /\s/.test(rawSpace) || !SPACE_SLUG_RE.test(rawSpace)) {
+    throw new Error(
+      `Invalid --space "${rawSpace.replace(/[\x00-\x1f\x7f]/g, '')}". Expected lowercase letters, numbers, and single hyphens.`,
+    );
+  }
+  return rawSpace;
+}
+
+export function validateEnvSafeSecret(rawValue: string, flagName: string): string {
+  if (CONTROL_CHAR_RE.test(rawValue)) {
+    throw new Error(`Invalid ${flagName}: must not contain control characters or newlines.`);
+  }
+  return rawValue;
 }
 
 export async function resolveTypegenConfig(

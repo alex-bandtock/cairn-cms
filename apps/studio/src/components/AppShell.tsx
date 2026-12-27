@@ -127,11 +127,10 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
     if (!target) return;
     setActiveSpaceSlug(target.slug);
     announce(`Switched to space ${target.name}`);
-    // If on a space-specific detail route, return to dashboard
-    if (
-      /^\/entries\/[^/]+\/.+/.test(location.pathname) ||
-      /^\/content-types\/.+/.test(location.pathname)
-    ) {
+    // If on a space-specific type or detail route, leave it cleanly before loading the new space
+    if (/^\/entries\/[^/]+(?:\/.*)?$/.test(location.pathname)) {
+      navigate('/entries');
+    } else if (/^\/content-types\/.+/.test(location.pathname)) {
       navigate('/');
     }
   };

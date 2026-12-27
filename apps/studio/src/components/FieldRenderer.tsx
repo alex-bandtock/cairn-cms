@@ -38,6 +38,7 @@ export interface FieldRendererProps {
   defaultLocale: string;
   spaceSlug: string;
   entryId?: string;
+  syncSeq?: number;
   disabled: boolean;
   canUploadAssets: boolean;
   assetsById: Record<string, AssetDTO>;
@@ -60,6 +61,7 @@ export function FieldRenderer({
   defaultLocale,
   spaceSlug,
   entryId,
+  syncSeq,
   disabled,
   canUploadAssets,
   assetsById,
@@ -103,7 +105,7 @@ export function FieldRenderer({
     }
     setJsonParseError(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [field.type, activeLocale, entryId]);
+  }, [field.type, activeLocale, entryId, syncSeq]);
 
   useEffect(() => {
     if (field.type !== 'json') return;
@@ -153,6 +155,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <>
@@ -192,6 +195,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <>
@@ -286,6 +290,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <input
@@ -359,6 +364,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <input
@@ -769,6 +775,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <select
@@ -821,6 +828,7 @@ export function FieldRenderer({
           'Lowercase URL-safe slug using letters, numbers, and hyphens (e.g. winter-larder-appeal).'
         }
         error={error}
+        resetKey={syncSeq}
       >
         {(controlProps) => (
           <div className="password-field">
@@ -870,6 +878,7 @@ export function FieldRenderer({
           hint={field.helpText}
           error={error}
           badge={badge}
+          resetKey={syncSeq}
         >
           {(controlProps) => (
             <input
@@ -912,6 +921,7 @@ export function FieldRenderer({
         }
         error={error || jsonParseError}
         badge={badge}
+        resetKey={syncSeq}
       >
         {(controlProps) => (
           <div className="stack-sm">

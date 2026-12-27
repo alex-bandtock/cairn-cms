@@ -59,7 +59,7 @@ const STRICT_ISO_DATE_OR_DATETIME_REGEX =
   /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.\d{1,9})?)?(?:Z|([+-])(\d{2}):(\d{2})))?$/;
 
 const PG_ISO_DATETIME_GUARD_REGEX =
-  '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))([T ]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?(Z|[+-](0[0-9]|1[0-4]):[0-5][0-9])?)?$';
+  '^[0-9]{4}-((0[13578]|1[02])-(0[1-9]|[12][0-9]|3[01])|(0[469]|11)-(0[1-9]|[12][0-9]|30)|02-(0[1-9]|1[0-9]|2[0-9]))([T ]([01][0-9]|2[0-3]):[0-5][0-9](:[0-5][0-9](\\.[0-9]{1,9})?)?(Z|[+-]((0[0-9]|1[0-3]):[0-5][0-9]|14:00))?)?$';
 
 function isValidCalendarDateParts(
   year: number,
@@ -106,7 +106,7 @@ function parseStrictIsoDatetime(raw: string, fieldId: string): string {
     if (match[8] !== undefined) {
       const tzHour = Number(match[8]);
       const tzMinute = Number(match[9]);
-      if (tzHour > 23 || tzMinute > 59) {
+      if (tzHour > 14 || tzMinute > 59 || (tzHour === 14 && tzMinute > 0)) {
         throw badRequest(
           `Invalid timezone offset in "${raw}" for field "${fieldId}"`,
           'BAD_REQUEST',
@@ -121,7 +121,15 @@ function parseStrictIsoDatetime(raw: string, fieldId: string): string {
       'BAD_REQUEST',
     );
   }
-  return new Date(ts).toISOString();
+  const dt = new Date(ts);
+  const utcYear = dt.getUTCFullYear();
+  if (!Number.isFinite(utcYear) || utcYear < 1 || utcYear > 9999) {
+    throw badRequest(
+      `Datetime "${raw}" for field "${fieldId}" is outside supported UTC range (0001–9999)`,
+      'BAD_REQUEST',
+    );
+  }
+  return dt.toISOString();
 }
 
 function buildSafeTimestamptzExpr(textExpr: SQL): SQL {
@@ -415,7 +423,7 @@ export function buildFieldFilterSql(params: {
         `Operator "contains" is not supported for numeric field "${fieldDef.id}"`,
       );
     }
-    const numExpr = sql`CASE WHEN (${textExpr}) ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (${textExpr})::double precision END`;
+    const numExpr = sql`CASE WHEN (${textExpr}) ~ '^-?[0-9]{1,250}(\\.[0-9]{1,250})?$' THEN (${textExpr})::double precision END`;
     if (operator === 'in') {
       const nums = splitInList(value).map((s) => {
         const n = Number(s);
@@ -669,9 +677,12 @@ export function buildOrderByClauses(params: {
           );
           slugSortExpr = slugField
             ? sql`(${entries.publishedFields} ->> ${slugField.id})`
-            : sql`${entries.slug}`;
+            : sql`${entries.publishedSlug}`;
         } else {
-          slugSortExpr = sql`(${entries.publishedFields} ->> (SELECT f ->> 'id' FROM jsonb_array_elements(${contentTypes.fields}) AS f WHERE f ->> 'type' = 'slug' LIMIT 1))`;
+          slugSortExpr = sql`COALESCE(
+            ${entries.publishedFields} ->> (SELECT f ->> 'id' FROM jsonb_array_elements(${contentTypes.fields}) AS f WHERE f ->> 'type' = 'slug' LIMIT 1),
+            ${entries.publishedSlug}
+          )`;
         }
         return [
           dir === 'desc'
@@ -718,7 +729,7 @@ export function buildOrderByClauses(params: {
 
   let sortExpr: SQL;
   if (fieldDef.type === 'number') {
-    sortExpr = sql`CASE WHEN (${textExpr}) ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (${textExpr})::double precision END`;
+    sortExpr = sql`CASE WHEN (${textExpr}) ~ '^-?[0-9]{1,250}(\\.[0-9]{1,250})?$' THEN (${textExpr})::double precision END`;
   } else if (fieldDef.type === 'datetime') {
     sortExpr = buildSafeTimestamptzExpr(textExpr);
   } else if (fieldDef.type === 'boolean') {

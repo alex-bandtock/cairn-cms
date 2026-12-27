@@ -43,6 +43,36 @@ describe('createCairnClient', () => {
     ).toThrow(TypeError);
   });
 
+  it('rejects dot-segment traversal ("." / "..") and empty path segments across all client methods', async () => {
+    for (const badSpace of ['.', '..']) {
+      expect(() =>
+        createCairnClient({
+          baseUrl: 'http://localhost:3000',
+          space: badSpace,
+          apiKey: 'crn_live_1234567890123456',
+        }),
+      ).toThrow(TypeError);
+    }
+
+    const fetchMock = vi.fn<typeof fetch>();
+    const client = createCairnClient({
+      baseUrl: 'http://localhost:3000',
+      space: 'demo',
+      apiKey: 'crn_live_1234567890123456',
+      fetch: fetchMock,
+    });
+
+    for (const bad of ['.', '..', '', '   ']) {
+      await expect(client.getEntry(bad)).rejects.toThrow(TypeError);
+      await expect(client.getEntryBySlug(bad, 'valid-slug')).rejects.toThrow(TypeError);
+      await expect(client.getEntryBySlug('news_story', bad)).rejects.toThrow(TypeError);
+      await expect(client.getSingleton(bad)).rejects.toThrow(TypeError);
+      await expect(client.getContentType(bad)).rejects.toThrow(TypeError);
+      await expect(client.getAsset(bad)).rejects.toThrow(TypeError);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it('supports accessToken alias and replaces it cleanly in withPreview', async () => {
     const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
       jsonResponse({

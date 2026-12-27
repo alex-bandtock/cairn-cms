@@ -162,19 +162,28 @@ chmod 700 "$BACKUP_DIR" || true
 
 TS="$(date -u +%Y%m%dT%H%M%SZ)"
 DB_FILE="${BACKUP_DIR}/db-${TS}.sql.gz"
+DB_TMP="${DB_FILE}.tmp"
 UPLOADS_FILE="${BACKUP_DIR}/uploads-${TS}.tar.gz"
+UPLOADS_TMP="${UPLOADS_FILE}.tmp"
 CHECKSUM_FILE="${BACKUP_DIR}/checksums-${TS}.sha256"
+CHECKSUM_TMP="${CHECKSUM_FILE}.tmp"
 CREATED_FILES=()
+HAS_UPLOADS_BACKUP="false"
+
+cleanup_tmp_backups() {
+  rm -f "${DB_TMP:-}" "${UPLOADS_TMP:-}" "${CHECKSUM_TMP:-}"
+}
+trap cleanup_tmp_backups EXIT
 
 log "Starting PostgreSQL backup (${POSTGRES_DB} as ${POSTGRES_USER})..."
 docker compose "${COMPOSE_ARGS[@]}" exec -T db \
   pg_dump -U "$POSTGRES_USER" --no-owner --no-acl --clean --if-exists "$POSTGRES_DB" \
-  | gzip -9 > "$DB_FILE"
+  | gzip -9 > "$DB_TMP"
 
-gzip -t "$DB_FILE" || die "PostgreSQL backup failed gzip integrity check: ${DB_FILE}"
-[[ -s "$DB_FILE" ]] || die "PostgreSQL backup file is empty: ${DB_FILE}"
-CREATED_FILES+=("$DB_FILE")
-log "Verified PostgreSQL backup: ${DB_FILE} ($(du -h "$DB_FILE" | awk '{print $1}'))"
+gzip -t "$DB_TMP" || die "PostgreSQL backup failed gzip integrity check: ${DB_FILE}"
+[[ -s "$DB_TMP" ]] || die "PostgreSQL backup file is empty: ${DB_FILE}"
+chmod 600 "$DB_TMP"
+log "Verified PostgreSQL dump staging archive ($(du -h "$DB_TMP" | awk '{print $1}'))"
 
 if [[ "$STORAGE_DRIVER" == "local" ]]; then
   CAIRN_CID="$(docker compose "${COMPOSE_ARGS[@]}" ps -q cairn || true)"
@@ -188,19 +197,34 @@ if [[ "$STORAGE_DRIVER" == "local" ]]; then
 
   if docker volume inspect "$UPLOADS_VOLUME" >/dev/null 2>&1; then
     log "Backing up local uploads volume (${UPLOADS_VOLUME})..."
+    # Stream tar.gz over stdout so the host shell creates "$UPLOADS_TMP" under
+    # host umask 077 owned by the invoking user (works for both root and non-root
+    # docker-group operators without bind-mounting $BACKUP_DIR into a root container).
     docker run --rm \
       -v "${UPLOADS_VOLUME}:/src:ro" \
-      -v "${BACKUP_DIR}:/dst" \
       alpine:3.21 \
-      tar -czf "/dst/uploads-${TS}.tar.gz" -C /src .
-    tar -tzf "$UPLOADS_FILE" >/dev/null || die "Uploads archive failed tar integrity check: ${UPLOADS_FILE}"
-    CREATED_FILES+=("$UPLOADS_FILE")
-    log "Verified uploads backup: ${UPLOADS_FILE} ($(du -h "$UPLOADS_FILE" | awk '{print $1}'))"
+      tar -cz -C /src . > "$UPLOADS_TMP"
+    chmod 600 "$UPLOADS_TMP"
+    tar -tzf "$UPLOADS_TMP" >/dev/null || die "Uploads archive failed tar integrity check: ${UPLOADS_FILE}"
+    HAS_UPLOADS_BACKUP="true"
+    log "Verified uploads staging archive ($(du -h "$UPLOADS_TMP" | awk '{print $1}'))"
   else
     log "WARNING: Uploads volume '${UPLOADS_VOLUME}' not found; skipping uploads archive."
   fi
 else
   log "STORAGE_DRIVER=${STORAGE_DRIVER} (cloud object storage); skipping local uploads volume backup."
+fi
+
+# Only promote verified archives after ALL required backup stages succeed so
+# a failure never leaves partial/DB-only artifacts in $BACKUP_DIR.
+mv "$DB_TMP" "$DB_FILE"
+CREATED_FILES+=("$DB_FILE")
+log "Committed PostgreSQL backup: ${DB_FILE} ($(du -h "$DB_FILE" | awk '{print $1}'))"
+
+if [[ "$HAS_UPLOADS_BACKUP" == "true" ]]; then
+  mv "$UPLOADS_TMP" "$UPLOADS_FILE"
+  CREATED_FILES+=("$UPLOADS_FILE")
+  log "Committed uploads backup: ${UPLOADS_FILE} ($(du -h "$UPLOADS_FILE" | awk '{print $1}'))"
 fi
 
 log "Writing SHA-256 checksums to ${CHECKSUM_FILE}..."
@@ -210,8 +234,10 @@ log "Writing SHA-256 checksums to ${CHECKSUM_FILE}..."
   for f in "${CREATED_FILES[@]}"; do
     BASENAMES+=("$(basename "$f")")
   done
-  sha256sum "${BASENAMES[@]}" > "$(basename "$CHECKSUM_FILE")"
+  sha256sum "${BASENAMES[@]}" > "$(basename "$CHECKSUM_TMP")"
 )
+chmod 600 "$CHECKSUM_TMP"
+mv "$CHECKSUM_TMP" "$CHECKSUM_FILE"
 
 log "Pruning backups older than ${RETENTION_DAYS} days in ${BACKUP_DIR}..."
 find "$BACKUP_DIR" -maxdepth 1 -type f \

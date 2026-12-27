@@ -148,4 +148,32 @@ describe('hydrateIncludes', () => {
     expect(hydrated.fields.ctorEntry).toEqual({ _type: 'entry', id: 'constructor' });
     expect(hydrated.fields.dunderAsset).toEqual({ _type: 'asset', id: '__proto__' });
   });
+
+  it('handles 12,000-deep nested objects/arrays and circular plain objects without stack overflow', () => {
+    let deepObj: Record<string, unknown> = { leaf: 'ok' };
+    for (let i = 0; i < 12_000; i += 1) {
+      deepObj = { a: deepObj };
+    }
+
+    let deepArr: unknown = ['leaf'];
+    for (let i = 0; i < 12_000; i += 1) {
+      deepArr = [deepArr];
+    }
+
+    const circular: Record<string, unknown> = { name: 'cycle' };
+    circular.self = circular;
+
+    const entry = makeEntry('deep-1', 'page', {
+      deepObj,
+      deepArr,
+      circular,
+    });
+    const includes: CairnIncludes = { entries: {}, assets: {} };
+
+    const hydrated = hydrateIncludes(entry, includes, 2);
+    expect(hydrated.sys.id).toBe('deep-1');
+    expect(hydrated.fields.deepObj).toBeDefined();
+    expect(hydrated.fields.deepArr).toBeDefined();
+    expect((hydrated.fields.circular as Record<string, unknown>).name).toBe('cycle');
+  });
 });

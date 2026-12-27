@@ -32,11 +32,28 @@ import { csrfProtection } from '../auth/csrf.js';
 import { generateSecureToken, sha256Hex } from '../auth/session.js';
 import { getCurrentYearMonth } from './quotas.js';
 import { AppError, parseJsonBody } from '../errors.js';
+import {
+  assertNoNulBytesInQuery,
+  noNulBytes,
+  parseBoundedLimit,
+  parseBoundedSkip,
+} from '../utils/request-validation.js';
 
 const createSpaceSchema = z.object({
-  name: z.string().trim().min(2).max(140),
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(140)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
   slug: spaceSlugSchema,
-  charityNumber: z.string().trim().max(64).optional().nullable(),
+  charityNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional()
+    .nullable(),
   regulator: charityRegulatorSchema.optional().nullable(),
   defaultLocale: localeCodeSchema.default('en-GB'),
   locales: z.array(localeCodeSchema).min(1).max(20).optional(),
@@ -53,12 +70,29 @@ const createSpaceSchema = z.object({
     .positive()
     .max(100_000_000)
     .optional(),
-  initialAdminEmail: z.string().trim().email().optional(),
+  initialAdminEmail: z
+    .string()
+    .trim()
+    .email()
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional(),
 });
 
 const patchSpaceSchema = z.object({
-  name: z.string().trim().min(2).max(140).optional(),
-  charityNumber: z.string().trim().max(64).optional().nullable(),
+  name: z
+    .string()
+    .trim()
+    .min(2)
+    .max(140)
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional(),
+  charityNumber: z
+    .string()
+    .trim()
+    .max(64)
+    .refine(noNulBytes, 'Must not contain NUL bytes')
+    .optional()
+    .nullable(),
   regulator: charityRegulatorSchema.optional().nullable(),
   status: z.enum(['active', 'suspended', 'archived']).optional(),
   quotaMaxEntries: z.number().int().positive().max(1_000_000).optional(),
@@ -96,7 +130,12 @@ const approveRequestSchema = z
   .optional();
 
 const rejectRequestSchema = z.object({
-  reason: z.string().trim().min(1).max(1000),
+  reason: z
+    .string()
+    .trim()
+    .min(1)
+    .max(1000)
+    .refine(noNulBytes, 'Must not contain NUL bytes'),
 });
 
 function isSpaceSlugUniqueViolation(err: unknown): boolean {
@@ -135,13 +174,11 @@ export function createSuperAdminRoutes(deps: {
 
   // GET /api/admin/super/spaces
   app.get('/spaces', async (c) => {
+    assertNoNulBytesInQuery(c.req.url);
     const status = c.req.query('status')?.trim();
     const q = c.req.query('q')?.trim();
-    const limit = Math.min(
-      100,
-      Math.max(1, Number(c.req.query('limit') ?? 50) || 50),
-    );
-    const skip = Math.max(0, Number(c.req.query('skip') ?? 0) || 0);
+    const limit = parseBoundedLimit(c.req.query('limit'), 50);
+    const skip = parseBoundedSkip(c.req.query('skip'));
 
     const conditions = [];
     if (status && ['active', 'suspended', 'archived'].includes(status)) {
@@ -448,12 +485,10 @@ export function createSuperAdminRoutes(deps: {
 
   // GET /api/admin/super/space-requests
   app.get('/space-requests', async (c) => {
+    assertNoNulBytesInQuery(c.req.url);
     const status = c.req.query('status')?.trim();
-    const limit = Math.min(
-      100,
-      Math.max(1, Number(c.req.query('limit') ?? 50) || 50),
-    );
-    const skip = Math.max(0, Number(c.req.query('skip') ?? 0) || 0);
+    const limit = parseBoundedLimit(c.req.query('limit'), 50);
+    const skip = parseBoundedSkip(c.req.query('skip'));
 
     const whereClause =
       status && ['pending', 'approved', 'rejected'].includes(status)

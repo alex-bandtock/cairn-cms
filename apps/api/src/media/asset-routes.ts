@@ -14,6 +14,23 @@ import {
   uploadAsset,
 } from './service.js';
 import { AppError, parseJsonBody } from '../errors.js';
+import {
+  assertNoNulBytesInQuery,
+  noNulBytes,
+  parseBoundedLimit,
+  parseBoundedSkip,
+} from '../utils/request-validation.js';
+
+const safeAltTextStringSchema = z
+  .string()
+  .max(1000)
+  .refine(noNulBytes, 'Must not contain NUL bytes');
+
+const safeLocaleKeySchema = z
+  .string()
+  .min(1)
+  .max(32)
+  .refine(noNulBytes, 'Must not contain NUL bytes');
 
 const focalPointSchema = z
   .object({
@@ -25,11 +42,24 @@ const focalPointSchema = z
 const patchAssetSchema = z
   .object({
     altText: z
-      .union([z.string().max(1000), z.record(z.string(), z.string().max(1000))])
+      .union([
+        safeAltTextStringSchema,
+        z.record(safeLocaleKeySchema, safeAltTextStringSchema),
+      ])
       .optional(),
     isDecorative: z.boolean().optional(),
-    title: z.string().max(240).nullable().optional(),
-    description: z.string().max(2000).nullable().optional(),
+    title: z
+      .string()
+      .max(240)
+      .refine(noNulBytes, 'Must not contain NUL bytes')
+      .nullable()
+      .optional(),
+    description: z
+      .string()
+      .max(2000)
+      .refine(noNulBytes, 'Must not contain NUL bytes')
+      .nullable()
+      .optional(),
     focalPoint: focalPointSchema.nullable().optional(),
   })
   .strict();
@@ -41,11 +71,20 @@ function parseAltTextField(
   defaultLocale: string,
 ): Record<string, string> {
   if (typeof raw !== 'string' || raw.trim() === '') return {};
+  if (!noNulBytes(raw)) {
+    throw new AppError(
+      422,
+      'VALIDATION_ERROR',
+      'altText must not contain NUL bytes',
+    );
+  }
   const trimmed = raw.trim();
   if (trimmed.startsWith('{')) {
     try {
       const parsed = JSON.parse(trimmed) as unknown;
-      const validated = z.record(z.string(), z.string().max(1000)).parse(parsed);
+      const validated = z
+        .record(safeLocaleKeySchema, safeAltTextStringSchema)
+        .parse(parsed);
       return validated;
     } catch {
       throw new AppError(
@@ -94,12 +133,13 @@ export function createAssetAdminRoutes(deps: {
 
   // GET /api/admin/spaces/:space/assets
   app.get('/', requireCapability('assets.read'), async (c) => {
+    assertNoNulBytesInQuery(c.req.url);
     const space = c.get('space')!;
     const missingAlt = c.req.query('missingAlt') === 'true';
     const mimeType = c.req.query('mimeType')?.trim() || undefined;
     const q = c.req.query('q')?.trim() || undefined;
-    const limit = Number(c.req.query('limit') ?? 24) || 24;
-    const skip = Number(c.req.query('skip') ?? 0) || 0;
+    const limit = parseBoundedLimit(c.req.query('limit'), 24);
+    const skip = parseBoundedSkip(c.req.query('skip'));
 
     const result = await listAssets(db, space, {
       missingAlt,
@@ -148,13 +188,24 @@ export function createAssetAdminRoutes(deps: {
     const descRaw = form.get('description');
     const focalPoint = parseFocalPointField(form.get('focalPoint'));
 
+    const filename = fileEntry.name || 'upload';
+    if (!noNulBytes(filename)) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'filename must not contain NUL bytes');
+    }
+    if (typeof titleRaw === 'string' && !noNulBytes(titleRaw)) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'title must not contain NUL bytes');
+    }
+    if (typeof descRaw === 'string' && !noNulBytes(descRaw)) {
+      throw new AppError(422, 'VALIDATION_ERROR', 'description must not contain NUL bytes');
+    }
+
     const result = await uploadAsset(
       { db, env, storage },
       {
         space,
         uploadedBy: actor.id,
         buffer,
-        filename: fileEntry.name || 'upload',
+        filename,
         declaredMime: fileEntry.type || null,
         altText,
         isDecorative,
