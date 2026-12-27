@@ -24,6 +24,7 @@ import {
 } from './auth/google-oauth.js';
 import { createRateLimiter, type RateLimiter } from './auth/rate-limit.js';
 import { requireAuth, resolveSpace } from './auth/rbac.js';
+import { handleSitesHandoff } from './auth/sites-handoff.js';
 import { csrfProtection } from './auth/csrf.js';
 import {
   StorageOperationError,
@@ -37,6 +38,7 @@ import {
   createPublicSpaceRequestRoutes,
 } from './routes/public.js';
 import { createSuperAdminRoutes } from './tenancy/super-routes.js';
+import type { ProvisionKistSiteFn } from './tenancy/sites-provision.js';
 import { createSpaceAdminRoutes } from './tenancy/space-routes.js';
 import { createAssetAdminRoutes } from './media/asset-routes.js';
 import { createMediaRoutes } from './routes/media.js';
@@ -66,6 +68,7 @@ export interface AppDependencies {
   webhookService?: WebhookService;
   webhookDnsLookup?: DnsLookupFn;
   webhookTimeoutMs?: number;
+  provisionKistSite?: ProvisionKistSiteFn;
   version?: string;
 }
 
@@ -326,7 +329,15 @@ export function createApp(deps: AppDependencies) {
   app.route('/api/invites', createInvitePublicRoutes({ db, env }));
 
   // 4. Super-Admin routes (/api/admin/super/*)
-  app.route('/api/admin/super', createSuperAdminRoutes({ db, env, email }));
+  app.route(
+    '/api/admin/super',
+    createSuperAdminRoutes({
+      db,
+      env,
+      email,
+      provisionKistSite: deps.provisionKistSite,
+    }),
+  );
 
   // 5. Space-scoped Admin routes (/api/admin/spaces/:space/*)
   // Canonical chain: requireAuth -> csrfProtection -> resolveSpace -> route capability checks
@@ -363,7 +374,12 @@ export function createApp(deps: AppDependencies) {
     createWebhookAdminRoutes({ db, env, webhookService }),
   );
 
-  // 6. Delivery & Preview REST API + OpenAPI 3.1 (/api/v1/*)
+  // 6. Kist Sites SSO handoff alias (/api/v1/auth/sites-handoff) — must precede delivery routes
+  app.post('/api/v1/auth/sites-handoff', requireAuth(db, env), (c) =>
+    handleSitesHandoff(c, { db, env }),
+  );
+
+  // 7. Delivery & Preview REST API + OpenAPI 3.1 (/api/v1/*)
   app.route('/api/v1', createDeliveryRoutes({ db, env, version }));
 
   // 7. Internal Cron Scheduler endpoint (/api/internal/*)

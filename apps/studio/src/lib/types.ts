@@ -41,6 +41,7 @@ export interface AuthStatusResponse {
     google: boolean;
   };
   emailDriver: 'console' | 'configured' | 'disabled' | string;
+  kistSitesEnabled?: boolean;
   user: AuthUserDTO | null;
   spaces: UserSpaceDTO[];
 }

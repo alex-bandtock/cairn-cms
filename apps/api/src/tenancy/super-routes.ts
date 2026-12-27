@@ -31,6 +31,10 @@ import {
 import { csrfProtection } from '../auth/csrf.js';
 import { generateSecureToken, sha256Hex } from '../auth/session.js';
 import { getCurrentYearMonth } from './quotas.js';
+import {
+  provisionKistSiteForSpace,
+  type ProvisionKistSiteFn,
+} from './sites-provision.js';
 import { AppError, parseJsonBody } from '../errors.js';
 import {
   assertNoNulBytesInQuery,
@@ -162,8 +166,14 @@ export function createSuperAdminRoutes(deps: {
   db: KistDb;
   env: Env;
   email: EmailTransport;
+  provisionKistSite?: ProvisionKistSiteFn;
 }) {
-  const { db, env, email } = deps;
+  const {
+    db,
+    env,
+    email,
+    provisionKistSite = provisionKistSiteForSpace,
+  } = deps;
   const app = new Hono<AppEnv>();
 
   // Canonical middleware chain: multi-tenant -> auth -> CSRF -> super-admin
@@ -696,6 +706,18 @@ export function createSuperAdminRoutes(deps: {
       .catch((err) => {
         console.error('[kist:email] Failed sending approval email:', err);
       });
+
+    await provisionKistSite({
+      db,
+      env,
+      space: result.space,
+      actorUserId: actor.id,
+    }).catch((err) => {
+      console.error(
+        '[kist:sites] Unexpected error provisioning Kist Site:',
+        err,
+      );
+    });
 
     return c.json(result);
   });

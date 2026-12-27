@@ -1,6 +1,7 @@
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { apiFetch } from '../lib/api';
 import { canAccessNavItem, type StudioNavId } from '../lib/rbac-ui';
 import {
   KistEmblem,
@@ -8,6 +9,7 @@ import {
   IconClose,
   IconCode,
   IconEntries,
+  IconExternal,
   IconHome,
   IconImage,
   IconLayers,
@@ -63,6 +65,8 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
   const navigate = useNavigate();
 
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [openingSites, setOpeningSites] = useState(false);
+  const [sitesError, setSitesError] = useState<string | null>(null);
   const drawerRef = useRef<HTMLDialogElement | null>(null);
   const switcherId = useId();
 
@@ -110,6 +114,10 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
     setDrawerOpen(false);
   }, [location.pathname]);
 
+  useEffect(() => {
+    setSitesError(null);
+  }, [activeSpace?.slug]);
+
   const mode = status?.mode ?? 'single-tenant';
   const subject = {
     role: activeSpace?.role,
@@ -121,6 +129,11 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
     ? NAV_ITEMS.filter((item) => canAccessNavItem(subject, item.id))
     : [];
   const showSuperAdmin = canAccessNavItem(subject, 'admin');
+  const showKistSites = Boolean(
+    status?.kistSitesEnabled &&
+      activeSpace &&
+      (user?.isSuperAdmin || activeSpace.role === 'admin'),
+  );
 
   const handleSpaceSwitch = (nextSlug: string) => {
     const target = spaces.find((s) => s.slug === nextSlug);
@@ -138,6 +151,37 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
   const handleLogout = async () => {
     await logout();
     navigate('/login', { replace: true });
+  };
+
+  const handleOpenKistSites = async () => {
+    if (!activeSpace || openingSites) return;
+    setSitesError(null);
+    setOpeningSites(true);
+    try {
+      const res = await apiFetch<{ url: string; expiresAt: string }>(
+        '/api/v1/auth/sites-handoff',
+        {
+          method: 'POST',
+          body: { spaceSlug: activeSpace.slug },
+        },
+      );
+      if (
+        typeof res?.url !== 'string' ||
+        (!res.url.startsWith('https://') && !res.url.startsWith('http://'))
+      ) {
+        throw new Error('Invalid Kist Sites URL returned by server.');
+      }
+      const opened = window.open(res.url, '_blank', 'noopener,noreferrer');
+      if (!opened) {
+        window.location.assign(res.url);
+      }
+    } catch (err) {
+      setSitesError(
+        err instanceof Error ? err.message : 'Unable to open Kist Sites. Please try again.',
+      );
+    } finally {
+      setOpeningSites(false);
+    }
   };
 
   const sidebarContent = (isDrawer: boolean) => (
@@ -211,6 +255,26 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
             <span>{item.label}</span>
           </NavLink>
         ))}
+
+        {showKistSites ? (
+          <div className="studio-nav-sites-group">
+            <button
+              type="button"
+              className="studio-nav-link studio-nav-button"
+              disabled={openingSites}
+              aria-busy={openingSites}
+              onClick={() => void handleOpenKistSites()}
+            >
+              <IconExternal size={18} />
+              <span>{openingSites ? 'Opening Website & Theme…' : 'Website & Theme'}</span>
+            </button>
+            {sitesError ? (
+              <p className="studio-nav-error" role="alert">
+                {sitesError}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
 
         {showSuperAdmin ? (
           <>

@@ -23,6 +23,36 @@ function optionalNonEmptyString() {
   }, z.string().min(1).optional());
 }
 
+function optionalHttpUrl() {
+  return z.preprocess((val) => {
+    if (typeof val === 'string' && val.trim() === '') return undefined;
+    if (typeof val === 'string') return val.trim();
+    return val;
+  }, z
+    .string()
+    .url()
+    .refine(
+      (val) => {
+        try {
+          const parsed = new URL(val);
+          return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+        } catch {
+          return false;
+        }
+      },
+      { message: 'Must be an http:// or https:// URL' },
+    )
+    .transform((u) => u.replace(/\/+$/, ''))
+    .optional());
+}
+
+function optionalMin32Secret() {
+  return z.preprocess((val) => {
+    if (typeof val === 'string' && val.trim() === '') return undefined;
+    return val;
+  }, z.string().min(32).optional());
+}
+
 const DEV_DEFAULT_SESSION_SECRET =
   'kist-dev-session-secret-change-in-production-32chars';
 const DEV_DEFAULT_CRON_SECRET =
@@ -87,6 +117,9 @@ const rawEnvSchema = z.object({
     return val;
   }, z.string().min(8).max(128).optional()),
   ADMIN_NAME: z.string().trim().min(1).max(120).default('Site Administrator'),
+  KIST_SITES_URL: optionalHttpUrl(),
+  KIST_SITES_SSO_SECRET: optionalMin32Secret(),
+  KIST_SITES_PROVISION_SECRET: optionalMin32Secret(),
 });
 
 export interface Env {
@@ -126,6 +159,9 @@ export interface Env {
   ADMIN_EMAIL?: string;
   ADMIN_PASSWORD?: string;
   ADMIN_NAME: string;
+  KIST_SITES_URL?: string;
+  KIST_SITES_SSO_SECRET?: string;
+  KIST_SITES_PROVISION_SECRET?: string;
 }
 
 export function parseEnv(

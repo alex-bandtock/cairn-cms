@@ -136,6 +136,35 @@
   box-shadow: var(--shadow-card);
 }
 
+.studio-nav-sites-group {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.studio-nav-button {
+  width: 100%;
+  border: 0;
+  border-inline-start: 3px solid transparent;
+  background: transparent;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.studio-nav-button:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.studio-nav-error {
+  margin: 0;
+  padding: 0.25rem 0.75rem;
+  font-size: 0.8rem;
+  line-height: 1.35;
+  color: var(--color-rowan);
+}
+
 .studio-user-card {
   margin-block-start: auto;
   padding-block-start: 0.75rem;

@@ -44,6 +44,10 @@ import {
 } from '../auth/google-oauth.js';
 import { getClientIp, type RateLimiter } from '../auth/rate-limit.js';
 import { requireAuth } from '../auth/rbac.js';
+import {
+  handleSitesHandoff,
+  isKistSitesSsoConfigured,
+} from '../auth/sites-handoff.js';
 import { getUserSpaces } from '../tenancy/bootstrap.js';
 import { AppError, parseJsonBody } from '../errors.js';
 import { noNulBytes } from '../utils/request-validation.js';
@@ -150,6 +154,7 @@ export function createAuthRoutes(deps: {
         google: isGoogleOAuthConfigured(env),
       },
       emailDriver: getPublicEmailDriverStatus(env),
+      kistSitesEnabled: isKistSitesSsoConfigured(env),
       user: userDto,
       spaces: userSpaces,
     });
@@ -347,6 +352,11 @@ export function createAuthRoutes(deps: {
       spaces: userSpaces,
     });
   });
+
+  // POST /api/auth/sites-handoff
+  app.post('/sites-handoff', requireAuth(db, env), (c) =>
+    handleSitesHandoff(c, { db, env }),
+  );
 
   // POST /api/auth/magic-link/request
   app.post('/magic-link/request', async (c) => {
