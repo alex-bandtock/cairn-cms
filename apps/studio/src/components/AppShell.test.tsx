@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AuthContextValue } from '../context/AuthContext';
 import type { AuthStatusResponse, AuthUserDTO, UserSpaceDTO } from '../lib/types';
 import { AppShell } from './AppShell';
@@ -108,6 +108,10 @@ describe('AppShell Website & Theme SSO button', () => {
     });
   });
 
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
   it('shows Website & Theme button when kistSitesEnabled is true and space is hosted in Kist Sites for space admin', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
     renderShell();
@@ -164,7 +168,7 @@ describe('AppShell Website & Theme SSO button', () => {
     }
   });
 
-  it('calls POST /api/v1/auth/sites-handoff with activeSpace.slug and opens returned URL', async () => {
+  it('calls POST /api/v1/auth/sites-handoff with activeSpace.slug and navigates in the same tab', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
     const handoffUrl = 'https://sites.kistcms.org.uk/auth/handoff?token=abc.def';
     mockApiFetch.mockImplementation(async (path: string) => {
@@ -177,6 +181,8 @@ describe('AppShell Website & Theme SSO button', () => {
       };
     });
 
+    const assignSpy = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign: assignSpy });
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     renderShell();
 
@@ -192,8 +198,9 @@ describe('AppShell Website & Theme SSO button', () => {
     });
 
     await waitFor(() => {
-      expect(openSpy).toHaveBeenCalledWith(handoffUrl, '_blank', 'noopener,noreferrer');
+      expect(assignSpy).toHaveBeenCalledWith(handoffUrl);
     });
+    expect(openSpy).not.toHaveBeenCalled();
   });
 
   it('displays an inline accessible error (role="alert") when handoff request fails', async () => {
@@ -214,7 +221,7 @@ describe('AppShell Website & Theme SSO button', () => {
     expect(alert.textContent).toContain('Kist Sites SSO handoff is not configured.');
   });
 
-  it('rejects unsafe javascript: URLs without calling window.open and displays an inline error', async () => {
+  it('rejects unsafe javascript: URLs without navigating and displays an inline error', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
     mockApiFetch.mockImplementation(async (path: string) => {
       if (path.startsWith('/api/v1/auth/sites-status')) {
@@ -226,6 +233,8 @@ describe('AppShell Website & Theme SSO button', () => {
       };
     });
 
+    const assignSpy = vi.fn();
+    vi.stubGlobal('location', { ...window.location, assign: assignSpy });
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     renderShell();
     const sidebar = screen.getByLabelText('Studio sidebar');
@@ -234,6 +243,7 @@ describe('AppShell Website & Theme SSO button', () => {
 
     const alert = await within(sidebar).findByRole('alert');
     expect(alert.textContent).toContain('Invalid Kist Sites URL');
+    expect(assignSpy).not.toHaveBeenCalled();
     expect(openSpy).not.toHaveBeenCalled();
   });
 });

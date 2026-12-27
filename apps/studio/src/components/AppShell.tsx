@@ -200,10 +200,7 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
       ) {
         throw new Error('Invalid Kist Sites URL returned by server.');
       }
-      const opened = window.open(res.url, '_blank', 'noopener,noreferrer');
-      if (!opened) {
-        window.location.assign(res.url);
-      }
+      window.location.assign(res.url);
     } catch (err) {
       setSitesError(
         err instanceof Error ? err.message : 'Unable to open Kist Sites. Please try again.',
