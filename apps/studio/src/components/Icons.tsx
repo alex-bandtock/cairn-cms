@@ -7,10 +7,19 @@ interface IconProps {
 
 export function KistEmblem({ size = 28 }: { size?: number }) {
   return (
-    <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
-      <rect x="3" y="21.5" width="26" height="6.5" rx="3.25" fill="var(--color-moss)" />
-      <rect x="6.5" y="13.5" width="19" height="6" rx="3" fill="var(--color-heather)" />
-      <rect x="10.5" y="5.5" width="11" height="6" rx="3" fill="var(--color-ochre-accent)" />
+    <svg
+      width={size}
+      height={size}
+      viewBox="0 0 32 32"
+      aria-hidden="true"
+      focusable="false"
+      className="kist-emblem"
+    >
+      <rect className="kist-emblem-tile" x="1" y="1" width="30" height="30" rx="7" />
+      <rect x="6" y="7.5" width="20" height="5.5" rx="2" fill="#FAF7F2" />
+      <rect x="7" y="15" width="18" height="10" rx="2.25" fill="#FAF7F2" />
+      <rect className="kist-emblem-moat" x="12.25" y="10.25" width="7.5" height="9.25" rx="2.5" />
+      <rect x="13.5" y="11.5" width="5" height="6.75" rx="1.5" fill="#F2BC5E" />
     </svg>
   );
 }

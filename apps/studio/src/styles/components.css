@@ -840,3 +840,31 @@ progress.kist-progress--danger::-moz-progress-bar {
     transform: rotate(360deg);
   }
 }
+
+/* Kist CMS Brand Emblem */
+.kist-emblem {
+  flex-shrink: 0;
+  display: block;
+}
+
+.kist-emblem-tile {
+  fill: #1b4a38;
+  stroke: none;
+}
+
+.kist-emblem-moat {
+  fill: #1b4a38;
+}
+
+@media (prefers-color-scheme: dark) {
+  .kist-emblem-tile {
+    fill: #1e523e;
+    stroke: #78b796;
+    stroke-width: 1.5;
+  }
+
+  .kist-emblem-moat {
+    fill: #1e523e;
+  }
+}
+
