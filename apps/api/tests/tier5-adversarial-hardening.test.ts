@@ -158,7 +158,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
     beforeAll(async () => {
       ctx = await createTestContext({
         envOverrides: {
-          CAIRN_MODE: 'multi-tenant',
+          KIST_MODE: 'multi-tenant',
           GOOGLE_CLIENT_ID: 'mock-google-client-id',
           GOOGLE_CLIENT_SECRET: 'mock-google-client-secret',
         },
@@ -180,7 +180,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
       const setup = await superClient.json('/api/auth/setup', {
         method: 'POST',
         json: {
-          email: 'super@cairn.scot',
+          email: 'super@kist.scot',
           password: 'SuperPassword123!',
           name: 'Super Admin',
         },
@@ -338,14 +338,14 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
       });
       expect(pwLogin.status).toBe(401);
 
-      // 7. Regression check: already-verified user (super@cairn.scot) using magic link keeps their password
+      // 7. Regression check: already-verified user (super@kist.scot) using magic link keeps their password
       ctx.email.clear();
       await ctx.createClient().json('/api/auth/magic-link/request', {
         method: 'POST',
-        json: { email: 'super@cairn.scot' },
+        json: { email: 'super@kist.scot' },
       });
       const superMagicToken = (
-        ctx.email.sent.find((m) => m.to === 'super@cairn.scot')!.metadata as { token: string }
+        ctx.email.sent.find((m) => m.to === 'super@kist.scot')!.metadata as { token: string }
       ).token;
       expect(
         (
@@ -359,7 +359,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
         (
           await ctx.createClient().json('/api/auth/login', {
             method: 'POST',
-            json: { email: 'super@cairn.scot', password: 'SuperPassword123!' },
+            json: { email: 'super@kist.scot', password: 'SuperPassword123!' },
           })
         ).status,
       ).toBe(200);
@@ -547,7 +547,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
 
     beforeAll(async () => {
       ctx = await createTestContext({
-        envOverrides: { CAIRN_MODE: 'multi-tenant' },
+        envOverrides: { KIST_MODE: 'multi-tenant' },
       });
     });
 
@@ -566,7 +566,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
           await superClient.json('/api/auth/setup', {
             method: 'POST',
             json: {
-              email: 'super@cairn.scot',
+              email: 'super@kist.scot',
               password: 'SuperPassword123!',
               name: 'Super Admin',
             },
@@ -732,7 +732,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
     it('blocks leftmost X-Forwarded-For spoofing on login & space-requests with TRUST_PROXY_HOPS=0 and TRUST_PROXY_HOPS=1', async () => {
       // 1. TRUST_PROXY_HOPS=0 (ignores X-Forwarded-For completely)
       const ctx0 = await createTestContext({
-        envOverrides: { CAIRN_MODE: 'multi-tenant', TRUST_PROXY_HOPS: '0' },
+        envOverrides: { KIST_MODE: 'multi-tenant', TRUST_PROXY_HOPS: '0' },
       });
       try {
         await resetDatabase(ctx0.pool);
@@ -757,7 +757,7 @@ describe('Tier 5 White-Box Adversarial Hardening Regressions (Backend Findings 1
 
       // 2. TRUST_PROXY_HOPS=1 (reads rightmost proxy-appended hop, ignoring spoofed leftmost hops)
       const ctx1 = await createTestContext({
-        envOverrides: { CAIRN_MODE: 'multi-tenant', TRUST_PROXY_HOPS: '1' },
+        envOverrides: { KIST_MODE: 'multi-tenant', TRUST_PROXY_HOPS: '1' },
       });
       try {
         await resetDatabase(ctx1.pool);

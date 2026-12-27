@@ -1,4 +1,4 @@
-/* Cairn Studio — Buttons, Forms, Native <dialog>, Pills, Banners, Tabs & @container Tables */
+/* Kist Studio — Buttons, Forms, Native <dialog>, Pills, Banners, Tabs & @container Tables */
 
 /* Cards */
 .card {
@@ -292,7 +292,7 @@ select.field-control {
 }
 
 /* Native <dialog> (Modern Web Guidance: NEVER set display on bare dialog) */
-dialog.cairn-dialog[open] {
+dialog.kist-dialog[open] {
   display: flex;
   flex-direction: column;
   max-inline-size: min(var(--dialog-width, 36rem), calc(100vw - 2rem));
@@ -307,11 +307,11 @@ dialog.cairn-dialog[open] {
   overflow: hidden;
 }
 
-dialog.cairn-dialog:modal {
+dialog.kist-dialog:modal {
   overscroll-behavior: contain;
 }
 
-dialog.cairn-dialog::backdrop {
+dialog.kist-dialog::backdrop {
   overflow: hidden;
   overscroll-behavior: contain;
   background-color: rgba(23, 28, 25, 0.56);
@@ -584,7 +584,7 @@ dialog.cairn-dialog::backdrop {
 }
 
 /* Native <progress> */
-progress.cairn-progress {
+progress.kist-progress {
   inline-size: 100%;
   block-size: 10px;
   appearance: none;
@@ -594,34 +594,34 @@ progress.cairn-progress {
   overflow: hidden;
 }
 
-progress.cairn-progress::-webkit-progress-bar {
+progress.kist-progress::-webkit-progress-bar {
   background-color: var(--color-stone);
   border-radius: var(--radius-pill);
 }
 
-progress.cairn-progress::-webkit-progress-value {
+progress.kist-progress::-webkit-progress-value {
   background-color: var(--color-moss);
   border-radius: var(--radius-pill);
 }
 
-progress.cairn-progress::-moz-progress-bar {
+progress.kist-progress::-moz-progress-bar {
   background-color: var(--color-moss);
   border-radius: var(--radius-pill);
 }
 
-progress.cairn-progress--warn::-webkit-progress-value {
+progress.kist-progress--warn::-webkit-progress-value {
   background-color: var(--color-ochre-accent);
 }
 
-progress.cairn-progress--warn::-moz-progress-bar {
+progress.kist-progress--warn::-moz-progress-bar {
   background-color: var(--color-ochre-accent);
 }
 
-progress.cairn-progress--danger::-webkit-progress-value {
+progress.kist-progress--danger::-webkit-progress-value {
   background-color: var(--color-rowan);
 }
 
-progress.cairn-progress--danger::-moz-progress-bar {
+progress.kist-progress--danger::-moz-progress-bar {
   background-color: var(--color-rowan);
 }
 
@@ -636,14 +636,14 @@ progress.cairn-progress--danger::-moz-progress-bar {
   box-shadow: var(--shadow-card);
 }
 
-.cairn-table {
+.kist-table {
   inline-size: 100%;
   border-collapse: collapse;
   text-align: start;
   font-size: 0.92rem;
 }
 
-.cairn-table caption {
+.kist-table caption {
   text-align: start;
   padding: 0.85rem 1rem;
   font-family: var(--font-serif);
@@ -653,7 +653,7 @@ progress.cairn-progress--danger::-moz-progress-bar {
   background-color: var(--color-paper);
 }
 
-.cairn-table thead th {
+.kist-table thead th {
   position: sticky;
   inset-block-start: 0;
   z-index: 1;
@@ -668,46 +668,46 @@ progress.cairn-progress--danger::-moz-progress-bar {
   white-space: nowrap;
 }
 
-.cairn-table tbody th,
-.cairn-table tbody td {
+.kist-table tbody th,
+.kist-table tbody td {
   padding: 0.75rem 0.95rem;
   border-block-end: 1px solid var(--color-border);
   vertical-align: middle;
 }
 
-.cairn-table tbody th {
+.kist-table tbody th {
   font-weight: 600;
   text-align: start;
   background-color: var(--color-paper);
 }
 
-.cairn-table tbody tr:last-child th,
-.cairn-table tbody tr:last-child td {
+.kist-table tbody tr:last-child th,
+.kist-table tbody tr:last-child td {
   border-block-end: 0;
 }
 
-.cairn-table tbody tr:hover th,
-.cairn-table tbody tr:hover td {
+.kist-table tbody tr:hover th,
+.kist-table tbody tr:hover td {
   background-color: var(--color-canvas);
 }
 
-.cairn-table .col-end {
+.kist-table .col-end {
   text-align: end;
 }
 
 @container (width < 600px) {
-  .cairn-table thead {
+  .kist-table thead {
     display: none;
   }
 
-  .cairn-table tbody {
+  .kist-table tbody {
     display: flex;
     flex-direction: column;
     gap: 0.75rem;
     padding: 0.75rem;
   }
 
-  .cairn-table tbody tr {
+  .kist-table tbody tr {
     display: flex;
     flex-direction: column;
     border: 1px solid var(--color-border);
@@ -716,13 +716,13 @@ progress.cairn-progress--danger::-moz-progress-bar {
     background-color: var(--color-paper);
   }
 
-  .cairn-table tbody th {
+  .kist-table tbody th {
     background-color: var(--color-stone);
     border-block-end: 1px solid var(--color-border);
     padding: 0.7rem 0.85rem;
   }
 
-  .cairn-table tbody td {
+  .kist-table tbody td {
     display: flex;
     justify-content: space-between;
     align-items: center;
@@ -732,7 +732,7 @@ progress.cairn-progress--danger::-moz-progress-bar {
     text-align: end;
   }
 
-  .cairn-table tbody td::before {
+  .kist-table tbody td::before {
     content: attr(data-label);
     font-weight: 700;
     font-size: 0.8rem;
@@ -741,7 +741,7 @@ progress.cairn-progress--danger::-moz-progress-bar {
     flex: 0 0 auto;
   }
 
-  .cairn-table tbody tr td:last-child {
+  .kist-table tbody tr td:last-child {
     border-block-end: 0;
   }
 }
@@ -832,10 +832,10 @@ progress.cairn-progress--danger::-moz-progress-bar {
   border-radius: 50%;
   border: 2.5px solid var(--color-border);
   border-block-start-color: var(--color-moss);
-  animation: cairn-spin 700ms linear infinite;
+  animation: kist-spin 700ms linear infinite;
 }
 
-@keyframes cairn-spin {
+@keyframes kist-spin {
   to {
     transform: rotate(360deg);
   }

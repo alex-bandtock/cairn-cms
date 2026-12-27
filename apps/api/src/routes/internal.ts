@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { Hono } from 'hono';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import type { Env } from '../config/env.js';
 import { unauthorized } from '../errors.js';
 import { processScheduledEntries } from '../scheduler/processor.js';
@@ -33,7 +33,7 @@ function extractCronToken(
 }
 
 export function createInternalRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   webhookService?: WebhookService;
 }) {
@@ -44,7 +44,7 @@ export function createInternalRoutes(deps: {
   app.post('/cron/publish-scheduled', async (c) => {
     const token = extractCronToken(
       c.req.header('authorization'),
-      c.req.header('x-cairn-cron-secret'),
+      c.req.header('x-kist-cron-secret'),
     );
 
     if (!token || !verifyCronSecret(token, env.CRON_SECRET)) {

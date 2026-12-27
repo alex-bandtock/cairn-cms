@@ -28,7 +28,7 @@ import {
   dockerInspectImage,
   dockerCreateNetwork,
   dockerStartPostgres,
-  dockerStartCairn,
+  dockerStartKist,
   dockerStopAndInspect,
   dockerCleanup,
 } from '../helpers/process-utils.mjs';
@@ -45,16 +45,16 @@ const cfg = getConfig();
 
 describe(
   'Tier 4 — Pillar 2: Production Dockerfile Build, Size & Live PORT=8080 Smoke',
-  { skip: cfg.skipDocker ? 'Skipped via CAIRN_SKIP_DOCKER=1' : false },
+  { skip: cfg.skipDocker ? 'Skipped via KIST_SKIP_DOCKER=1' : false },
   () => {
     const runTag = `t4dk${randomBytes(4).toString('hex')}`;
-    const imageTag = cfg.dockerImage || 'cairn-cms:e2e-test';
-    const netName = `cairn-e2e-net-${runTag}`;
-    const pgName = `cairn-e2e-pg-${runTag}`;
-    const appName = `cairn-e2e-app-${runTag}`;
+    const imageTag = cfg.dockerImage || 'kist-cms:e2e-test';
+    const netName = `kist-e2e-net-${runTag}`;
+    const pgName = `kist-e2e-pg-${runTag}`;
+    const appName = `kist-e2e-app-${runTag}`;
 
     const dockerAdminCreds = {
-      email: `docker.admin.${runTag}@cairn-e2e.org.uk`,
+      email: `docker.admin.${runTag}@kist-e2e.org.uk`,
       password: `DockerSmokePass2026!${runTag}`,
       name: 'Docker Smoke Admin',
     };
@@ -123,7 +123,7 @@ describe(
         readyTimeoutMs: 45000,
       });
 
-      const app = await dockerStartCairn({
+      const app = await dockerStartKist({
         name: appName,
         image: imageTag,
         network: netName,
@@ -133,7 +133,7 @@ describe(
           PORT: '8080',
           HOST: '0.0.0.0',
           NODE_ENV: 'production',
-          CAIRN_MODE: 'single-tenant',
+          KIST_MODE: 'single-tenant',
           AUTO_MIGRATE: 'true',
           DATABASE_URL: pg.databaseUrl,
           SESSION_SECRET: randomBytes(32).toString('hex'),

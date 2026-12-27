@@ -2,10 +2,10 @@ import { readFile } from 'node:fs/promises';
 import path from 'node:path';
 import type { ParsedTypegenFlags } from './args.js';
 
-export const DEFAULT_TYPES_OUT = './src/cairn.types.ts';
+export const DEFAULT_TYPES_OUT = './src/kist.types.ts';
 export const DEFAULT_TIMEOUT_MS = 15_000;
 
-export interface CairnConfigFile {
+export interface KistConfigFile {
   url?: string;
   space?: string;
   typesOut?: string;
@@ -30,14 +30,14 @@ function cleanString(value: unknown): string | undefined {
   return trimmed.length > 0 ? trimmed : undefined;
 }
 
-export async function loadCairnConfigFile(
+export async function loadKistConfigFile(
   explicitConfigPath: string | undefined,
   cwd: string,
-): Promise<CairnConfigFile> {
+): Promise<KistConfigFile> {
   const isExplicit = cleanString(explicitConfigPath) !== undefined;
   const targetPath = isExplicit
     ? path.resolve(cwd, explicitConfigPath!.trim())
-    : path.resolve(cwd, 'cairn.config.json');
+    : path.resolve(cwd, 'kist.config.json');
 
   let raw: string;
   try {
@@ -68,7 +68,7 @@ export async function loadCairnConfigFile(
     throw new Error(`Failed to parse config file "${targetPath}": expected a JSON object.`);
   }
 
-  return parsed as CairnConfigFile;
+  return parsed as KistConfigFile;
 }
 
 const CONTROL_CHAR_RE = /[\x00-\x1f\x7f]/;
@@ -76,19 +76,19 @@ const SPACE_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 export function validateHttpUrl(rawUrl: string): string {
   if (CONTROL_CHAR_RE.test(rawUrl)) {
-    throw new Error('Invalid Cairn CMS URL: must not contain control characters or newlines.');
+    throw new Error('Invalid Kist CMS URL: must not contain control characters or newlines.');
   }
   const trimmed = rawUrl.trim();
   let parsed: URL;
   try {
     parsed = new URL(trimmed);
   } catch {
-    throw new Error(`Invalid Cairn CMS URL "${trimmed}". Expected an http:// or https:// URL.`);
+    throw new Error(`Invalid Kist CMS URL "${trimmed}". Expected an http:// or https:// URL.`);
   }
 
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
     throw new Error(
-      `Invalid Cairn CMS URL "${trimmed}". Protocol must be http: or https:.`,
+      `Invalid Kist CMS URL "${trimmed}". Protocol must be http: or https:.`,
     );
   }
 
@@ -123,42 +123,42 @@ export async function resolveTypegenConfig(
     throw new Error('Conflicting --key and --token options provided; pass only one.');
   }
 
-  const config = await loadCairnConfigFile(flags.config, cwd);
+  const config = await loadKistConfigFile(flags.config, cwd);
 
-  // Strict precedence: CLI flags > env vars > cairn.config.json > defaults
+  // Strict precedence: CLI flags > env vars > kist.config.json > defaults
   const url =
     cleanString(flags.url) ??
-    cleanString(env.CAIRN_URL) ??
+    cleanString(env.KIST_URL) ??
     cleanString(config.url);
 
   const space =
     cleanString(flags.space) ??
-    cleanString(env.CAIRN_SPACE) ??
+    cleanString(env.KIST_SPACE) ??
     cleanString(config.space);
 
   const apiKey =
     flagKey ??
     flagToken ??
-    cleanString(env.CAIRN_API_KEY) ??
-    cleanString(env.CAIRN_DELIVERY_KEY) ??
-    cleanString(env.CAIRN_PREVIEW_KEY) ??
+    cleanString(env.KIST_API_KEY) ??
+    cleanString(env.KIST_DELIVERY_KEY) ??
+    cleanString(env.KIST_PREVIEW_KEY) ??
     cleanString(config.apiKey) ??
     cleanString(config.key);
 
   const displayOut =
     cleanString(flags.out) ??
-    cleanString(env.CAIRN_TYPES_OUT) ??
+    cleanString(env.KIST_TYPES_OUT) ??
     cleanString(config.typesOut) ??
     DEFAULT_TYPES_OUT;
 
   const missing: string[] = [];
-  if (!url) missing.push('--url (or CAIRN_URL)');
-  if (!space) missing.push('--space (or CAIRN_SPACE)');
-  if (!apiKey) missing.push('--key / --token (or CAIRN_API_KEY / CAIRN_DELIVERY_KEY)');
+  if (!url) missing.push('--url (or KIST_URL)');
+  if (!space) missing.push('--space (or KIST_SPACE)');
+  if (!apiKey) missing.push('--key / --token (or KIST_API_KEY / KIST_DELIVERY_KEY)');
 
   if (missing.length > 0) {
     throw new Error(
-      `Missing required configuration: ${missing.join(', ')}. Provide CLI flags, environment variables, or cairn.config.json.`,
+      `Missing required configuration: ${missing.join(', ')}. Provide CLI flags, environment variables, or kist.config.json.`,
     );
   }
 

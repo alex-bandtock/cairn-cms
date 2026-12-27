@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { and, eq, gt, lte } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import {
   oauthAccounts,
   oauthStates,
@@ -14,7 +14,7 @@ import { AppError } from '../errors.js';
 
 export const OAUTH_STATE_TTL_MS = 10 * 60 * 1000; // 10 minutes
 export const OAUTH_STATE_TTL_SECONDS = Math.floor(OAUTH_STATE_TTL_MS / 1000);
-export const OAUTH_STATE_COOKIE_NAME = 'cairn_oauth_state';
+export const OAUTH_STATE_COOKIE_NAME = 'kist_oauth_state';
 
 export function timingSafeEqualStrings(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -67,10 +67,10 @@ export function sanitizeRedirectPath(raw: string | undefined | null): string {
     return '/';
   }
   try {
-    const parsed = new URL(raw, 'http://cairn.local');
+    const parsed = new URL(raw, 'http://kist.local');
     // Re-check pathname AFTER WHATWG dot-segment normalization (blocks /.//evil.com, /..//evil.com, etc.)
     if (
-      parsed.origin !== 'http://cairn.local' ||
+      parsed.origin !== 'http://kist.local' ||
       !parsed.pathname.startsWith('/') ||
       parsed.pathname.startsWith('//')
     ) {
@@ -158,7 +158,7 @@ export function createDefaultGoogleOAuthClient(): GoogleOAuthClient {
 }
 
 export async function startGoogleOAuth(params: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   redirectTo?: string | null;
 }): Promise<{ authorizationUrl: string; state: string }> {
@@ -202,7 +202,7 @@ export async function startGoogleOAuth(params: {
 }
 
 export async function completeGoogleOAuth(params: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   client: GoogleOAuthClient;
   code: string;

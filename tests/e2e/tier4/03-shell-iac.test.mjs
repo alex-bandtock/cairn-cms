@@ -141,7 +141,7 @@ describe('Tier 4 — Pillar 3: Shell Scripts, Docker Compose, Caddy & GCP Terraf
     );
 
     // External DB dry-run (must skip Cloud SQL instance creation)
-    const extDbUrl = 'postgres://user:pass@ep-cool.eu-west-2.aws.neon.tech/cairn?sslmode=require';
+    const extDbUrl = 'postgres://user:pass@ep-cool.eu-west-2.aws.neon.tech/kist?sslmode=require';
     const extRun = await runCommand(
       'bash',
       [gcpScript, '--dry-run', '--project', 'e2e-test-charity', '--external-db', extDbUrl],
@@ -197,8 +197,8 @@ describe('Tier 4 — Pillar 3: Shell Scripts, Docker Compose, Caddy & GCP Terraf
     assert.equal(renderedProd.code, 0, 'Render production docker-compose config');
     assert.match(
       renderedProd.stdout,
-      /CAIRN_MODE:\s*(?:"single-tenant"|'single-tenant'|single-tenant)/i,
-      'Production docker-compose.yml must default CAIRN_MODE to single-tenant'
+      /KIST_MODE:\s*(?:"single-tenant"|'single-tenant'|single-tenant)/i,
+      'Production docker-compose.yml must default KIST_MODE to single-tenant'
     );
 
     const devCompose = resolveRepoPath('docker-compose.dev.yml');

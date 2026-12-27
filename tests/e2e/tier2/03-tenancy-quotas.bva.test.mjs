@@ -116,7 +116,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-01: Invalid UK charity numbers (OSCR, CCEW, CCNI) rejected with 400/422', async (t) => {
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -151,7 +151,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-02: Invalid & duplicate space slugs rejected and honeypot does not enqueue request', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -207,7 +207,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-03: Reused, email-mismatched, and nonexistent invite tokens are rejected', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -274,7 +274,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-04: Entry count quota exhaustion rejects 3rd entry with 413/429 and count stays 2', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -324,7 +324,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-05: Storage bytes quota exhaustion returns 413 and asset list stays at 1', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -374,7 +374,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-06: Monthly API request quota exhaustion returns 429 on 4th request', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -405,7 +405,7 @@ describe('Tier 2 BVA & Security — 03 Tenancy, Onboarding & Quotas', () => {
 
   test('T2-TENANCY-07: Non-super-admin blocked from super routes (403) and double approval blocked (400/409)', async (t) => {
     if (!mtUrl || !superClient) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 

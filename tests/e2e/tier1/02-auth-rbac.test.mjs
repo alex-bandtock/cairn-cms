@@ -81,7 +81,7 @@ async function extractMagicLinkToken(responseJson, logPath, logOffset) {
  */
 async function provisionInvitedUser(adminClient, spaceSlug, role, cleanup) {
   const email = uniqueEmail(`rbac-${role}`);
-  const password = 'CairnRbacPass123!';
+  const password = 'KistRbacPass123!';
   const name = `E2E ${role} User`;
 
   const inviteRes = await adminClient.post(
@@ -151,10 +151,10 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
         },
       });
       assertStatus(setupRes, [200, 201], 'POST /api/auth/setup');
-      const cookieMeta = client.jar.getMeta('cairn_session');
+      const cookieMeta = client.jar.getMeta('kist_session');
       assert.ok(
         cookieMeta && cookieMeta.value.length > 0,
-        'POST /api/auth/setup must set cairn_session cookie'
+        'POST /api/auth/setup must set kist_session cookie'
       );
 
       const postStatus = await client.cloneAnonymous().get('/api/auth/status');
@@ -166,15 +166,15 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
         json: { email: cfg.adminEmail, password: cfg.adminPassword },
       });
       assertStatus(loginRes, 200, 'POST /api/auth/login on pre-bootstrapped instance');
-      const cookieMeta = client.jar.getMeta('cairn_session');
+      const cookieMeta = client.jar.getMeta('kist_session');
       assert.ok(
         cookieMeta && cookieMeta.value.length > 0,
-        'POST /api/auth/login must set cairn_session cookie'
+        'POST /api/auth/login must set kist_session cookie'
       );
     }
   });
 
-  test('T1-AUTH-03: POST /api/auth/login sets HttpOnly SameSite=Lax Path=/ cairn_session cookie without leaking passwordHash', async () => {
+  test('T1-AUTH-03: POST /api/auth/login sets HttpOnly SameSite=Lax Path=/ kist_session cookie without leaking passwordHash', async () => {
     await ensureAuthenticatedAdmin(cfg.baseUrl);
 
     const client = createAdminClient(cfg.baseUrl);
@@ -189,16 +189,16 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
       'Login response must never expose passwordHash or password_hash'
     );
 
-    const cookieMeta = client.jar.getMeta('cairn_session');
-    assert.ok(cookieMeta, `Expected Set-Cookie for cairn_session; got: ${JSON.stringify(res.setCookies)}`);
-    assert.ok(cookieMeta.value.length > 0, 'Expected non-empty cairn_session cookie value');
-    assert.equal(cookieMeta.httpOnly, true, `Expected HttpOnly flag on cairn_session: ${cookieMeta.raw}`);
+    const cookieMeta = client.jar.getMeta('kist_session');
+    assert.ok(cookieMeta, `Expected Set-Cookie for kist_session; got: ${JSON.stringify(res.setCookies)}`);
+    assert.ok(cookieMeta.value.length > 0, 'Expected non-empty kist_session cookie value');
+    assert.equal(cookieMeta.httpOnly, true, `Expected HttpOnly flag on kist_session: ${cookieMeta.raw}`);
     assert.equal(
       String(cookieMeta.sameSite || '').toLowerCase(),
       'lax',
-      `Expected SameSite=Lax on cairn_session: ${cookieMeta.raw}`
+      `Expected SameSite=Lax on kist_session: ${cookieMeta.raw}`
     );
-    assert.equal(cookieMeta.path, '/', `Expected Path=/ on cairn_session: ${cookieMeta.raw}`);
+    assert.equal(cookieMeta.path, '/', `Expected Path=/ on kist_session: ${cookieMeta.raw}`);
 
     const user = res.json?.user || res.json;
     assert.equal(user?.email, cfg.adminEmail, 'Expected login response user.email to match');
@@ -233,25 +233,25 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
     });
     assertStatus(loginRes, 200, 'Fresh login for logout test');
 
-    const oldCookieValue = client.jar.get('cairn_session');
+    const oldCookieValue = client.jar.get('kist_session');
     assert.ok(oldCookieValue && oldCookieValue.length > 0, 'Expected session token prior to logout');
 
     const logoutRes = await client.post('/api/auth/logout');
     assertStatus(logoutRes, [200, 204], 'POST /api/auth/logout');
 
-    const clearedHeader = logoutRes.setCookies.find((h) => /^cairn_session=/i.test(h));
+    const clearedHeader = logoutRes.setCookies.find((h) => /^kist_session=/i.test(h));
     assert.ok(
       clearedHeader,
-      `Expected Set-Cookie clearing cairn_session on logout, got: ${JSON.stringify(logoutRes.setCookies)}`
+      `Expected Set-Cookie clearing kist_session on logout, got: ${JSON.stringify(logoutRes.setCookies)}`
     );
     assert.equal(
-      client.jar.get('cairn_session'),
+      client.jar.get('kist_session'),
       undefined,
-      'CookieJar should have evicted cairn_session via Max-Age=0 or past Expires'
+      'CookieJar should have evicted kist_session via Max-Age=0 or past Expires'
     );
 
     const replayClient = createAdminClient(cfg.baseUrl);
-    replayClient.jar.setRaw('cairn_session', oldCookieValue);
+    replayClient.jar.setRaw('kist_session', oldCookieValue);
     const replayRes = await replayClient.get('/api/auth/me');
     assertErrorEnvelope(replayRes, 401);
   });
@@ -269,15 +269,15 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
     const token1 = await extractMagicLinkToken(req1.json, cfg.serverLogPath, offset1);
     assert.ok(
       token1,
-      'Could not extract magic-link token from response or CAIRN_SERVER_LOG_PATH. Run API with EMAIL_DRIVER=console and set CAIRN_SERVER_LOG_PATH.'
+      'Could not extract magic-link token from response or KIST_SERVER_LOG_PATH. Run API with EMAIL_DRIVER=console and set KIST_SERVER_LOG_PATH.'
     );
 
     const verifyPostRes = await anon1.post('/api/auth/magic-link/verify', {
       json: { token: token1 },
     });
     assertStatus(verifyPostRes, 200, 'POST /api/auth/magic-link/verify');
-    const meta1 = anon1.jar.getMeta('cairn_session');
-    assert.ok(meta1 && meta1.value.length > 0, 'POST magic-link verify must set cairn_session');
+    const meta1 = anon1.jar.getMeta('kist_session');
+    assert.ok(meta1 && meta1.value.length > 0, 'POST magic-link verify must set kist_session');
     assert.equal(meta1.httpOnly, true, 'Magic-link cookie must be HttpOnly');
     assert.equal(String(meta1.sameSite || '').toLowerCase(), 'lax', 'Magic-link cookie must be SameSite=Lax');
     assert.equal(meta1.path, '/', 'Magic-link cookie must have Path=/');
@@ -302,8 +302,8 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
       redirect: 'manual',
     });
     assertStatus(verifyGetRes, [200, 302, 303], 'GET /api/auth/magic-link/verify?token=...');
-    const meta2 = anon2.jar.getMeta('cairn_session');
-    assert.ok(meta2 && meta2.value.length > 0, 'GET magic-link verify must set cairn_session');
+    const meta2 = anon2.jar.getMeta('kist_session');
+    assert.ok(meta2 && meta2.value.length > 0, 'GET magic-link verify must set kist_session');
 
     const me2 = await anon2.get('/api/auth/me');
     assertStatus(me2, 200, 'GET /api/auth/me after GET magic-link verify');
@@ -713,7 +713,7 @@ describe('Tier 1 — Auth, Sessions, Magic Links, OAuth & RBAC', () => {
     }
 
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 

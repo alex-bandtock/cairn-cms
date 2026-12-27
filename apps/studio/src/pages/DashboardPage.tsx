@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { REGULATOR_INFO } from '@cairn-cms/shared';
+import { REGULATOR_INFO } from '@kist-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { BlueprintsDialog } from '../components/BlueprintsDialog';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
@@ -12,11 +12,11 @@ import { formatBytes, formatDateTime } from '../lib/format';
 import type { AdminEntryDTO, SpaceStatsDTO } from '../lib/types';
 
 function progressClass(used: number, limit: number): string {
-  if (limit <= 0) return 'cairn-progress';
+  if (limit <= 0) return 'kist-progress';
   const ratio = used / limit;
-  if (ratio >= 0.95) return 'cairn-progress cairn-progress--danger';
-  if (ratio >= 0.8) return 'cairn-progress cairn-progress--warn';
-  return 'cairn-progress';
+  if (ratio >= 0.95) return 'kist-progress kist-progress--danger';
+  if (ratio >= 0.8) return 'kist-progress kist-progress--warn';
+  return 'kist-progress';
 }
 
 export function DashboardPage() {
@@ -167,7 +167,7 @@ export function DashboardPage() {
   return (
     <AppShell
       title={activeSpace.name}
-      pageTitle="Dashboard | Cairn Studio"
+      pageTitle="Dashboard | Kist Studio"
       subtitle={subtitleParts.join(' · ')}
       actions={
         <>

@@ -1,4 +1,4 @@
-import { hasCapability, type Capability, type EffectiveRole } from '@cairn-cms/shared';
+import { hasCapability, type Capability, type EffectiveRole } from '@kist-cms/shared';
 
 export type StudioNavId =
   | 'dashboard'

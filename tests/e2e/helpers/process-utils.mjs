@@ -1,6 +1,6 @@
 /**
  * Opaque-box process execution, built SDK/CLI/tsc resolvers, bash/Docker/Compose/HCL
- * validators, and Playwright browser helpers for Cairn CMS E2E tests.
+ * validators, and Playwright browser helpers for Kist CMS E2E tests.
  *
  * This is the ONLY file in `tests/e2e/` permitted to call dynamic `import(...)`
  * for built `packages/sdk/dist` and `playwright-core`.
@@ -100,7 +100,7 @@ export function runCommand(cmd, args = [], opts = {}) {
 // ---------------------------------------------------------------------------
 
 /**
- * Dynamically import the built `@cairn-cms/sdk` ESM bundle (`packages/sdk/dist/...`).
+ * Dynamically import the built `@kist-cms/sdk` ESM bundle (`packages/sdk/dist/...`).
  * Throws an explicit, actionable error if the SDK has not been built yet.
  * @param {string} [repoRoot]
  */
@@ -134,7 +134,7 @@ export async function loadBuiltSdk(repoRoot) {
   const distEntry = candidates.find((p) => fs.existsSync(p));
   if (!distEntry) {
     throw new Error(
-      `Built @cairn-cms/sdk artifact not found under ${sdkDir}/dist. Checked: ${candidates.join(', ')}. Build it first with: pnpm --filter @cairn-cms/sdk build`
+      `Built @kist-cms/sdk artifact not found under ${sdkDir}/dist. Checked: ${candidates.join(', ')}. Build it first with: pnpm --filter @kist-cms/sdk build`
     );
   }
 
@@ -142,7 +142,7 @@ export async function loadBuiltSdk(repoRoot) {
 }
 
 /**
- * Resolve the built `@cairn-cms/cli` entrypoint under `packages/cli/dist/`.
+ * Resolve the built `@kist-cms/cli` entrypoint under `packages/cli/dist/`.
  * @param {string} [repoRoot]
  * @returns {{ cliPath: string, runCli: (args?: string[], opts?: object) => Promise<any> }}
  */
@@ -157,8 +157,8 @@ export function resolveBuiltCli(repoRoot) {
     if (typeof pkg.bin === 'string') {
       candidates.push(path.resolve(cliDir, pkg.bin));
     } else if (pkg.bin && typeof pkg.bin === 'object') {
-      if (typeof pkg.bin.cairn === 'string') {
-        candidates.push(path.resolve(cliDir, pkg.bin.cairn));
+      if (typeof pkg.bin.kist === 'string') {
+        candidates.push(path.resolve(cliDir, pkg.bin.kist));
       }
       for (const binRel of Object.values(pkg.bin)) {
         if (typeof binRel === 'string') candidates.push(path.resolve(cliDir, binRel));
@@ -178,7 +178,7 @@ export function resolveBuiltCli(repoRoot) {
   const cliPath = candidates.find((p) => fs.existsSync(p));
   if (!cliPath) {
     throw new Error(
-      `Built @cairn-cms/cli artifact not found under ${cliDir}/dist. Checked: ${candidates.join(', ')}. Build it first with: pnpm --filter @cairn-cms/cli build`
+      `Built @kist-cms/cli artifact not found under ${cliDir}/dist. Checked: ${candidates.join(', ')}. Build it first with: pnpm --filter @kist-cms/cli build`
     );
   }
 
@@ -230,7 +230,7 @@ export async function compileTypeScriptInTempDir(filesMap, opts = {}) {
   const repoRoot = path.resolve(opts.repoRoot || getConfig().repoRoot);
   const sdkDistTypes = path.join(repoRoot, 'packages', 'sdk', 'dist', 'index.d.ts');
   const defaultPaths = fs.existsSync(sdkDistTypes)
-    ? { '@cairn-cms/sdk': [sdkDistTypes] }
+    ? { '@kist-cms/sdk': [sdkDistTypes] }
     : {};
   const userCompilerOptions = opts.compilerOptions || {};
   const userPaths =
@@ -238,7 +238,7 @@ export async function compileTypeScriptInTempDir(filesMap, opts = {}) {
       ? userCompilerOptions.paths
       : {};
   const mergedPaths = { ...defaultPaths, ...userPaths };
-  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-e2e-tsc-'));
+  const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kist-e2e-tsc-'));
   try {
     const tsconfig = {
       compilerOptions: {
@@ -477,7 +477,7 @@ function checkHclBalance(content, filename) {
 
 /**
  * Validate a GCP Terraform directory structurally (required files, HCL brace/bracket
- * balance, required Cairn GCP resources/variables) plus opportunistic `terraform validate`
+ * balance, required Kist GCP resources/variables) plus opportunistic `terraform validate`
  * if `terraform` is installed on PATH.
  *
  * @param {string} tfDir
@@ -532,7 +532,7 @@ export async function validateTerraformDir(tfDir) {
 
   const checks = [
     { label: 'region default europe-west2', ok: /europe-west2/.test(varsText) },
-    { label: 'cairn_mode default single-tenant', ok: /single-tenant/.test(varsText) },
+    { label: 'kist_mode default single-tenant', ok: /single-tenant/.test(varsText) },
     {
       label: 'external DB variable (external_database_url / external_db)',
       ok: /variable\s+"[^"]*external[^"]*db[^"]*"|variable\s+"external_database_url"/i.test(varsText),
@@ -671,9 +671,9 @@ export async function dockerCreateNetwork(name) {
 export async function dockerStartPostgres({
   name,
   network,
-  user = 'cairn',
-  password = 'cairn_e2e_pw',
-  db = 'cairn_e2e',
+  user = 'kist',
+  password = 'kist_e2e_pw',
+  db = 'kist_e2e',
   image = 'postgres:16-alpine',
   readyTimeoutMs = 30000,
 }) {
@@ -724,9 +724,9 @@ export async function dockerStartPostgres({
 }
 
 /**
- * Start a Cairn container mapped to an ephemeral (or explicit) host port.
+ * Start a Kist container mapped to an ephemeral (or explicit) host port.
  */
-export async function dockerStartCairn({
+export async function dockerStartKist({
   name,
   image,
   network,
@@ -753,7 +753,7 @@ export async function dockerStartCairn({
 
   const runRes = await runCommand('docker', args, { timeoutMs: 30000 });
   if (runRes.code !== 0) {
-    throw new Error(`Failed to start Cairn container ${name}: ${runRes.stderr}`);
+    throw new Error(`Failed to start Kist container ${name}: ${runRes.stderr}`);
   }
 
   const portRes = await runCommand('docker', ['port', name, `${containerPort}/tcp`], {

@@ -15,8 +15,8 @@ import {
   contentTypeApiIdSchema,
   type DeliveryCollectionEnvelope,
   type DeliverySingleEnvelope,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { assets, contentTypes, entries } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import { UUID_REGEX } from '../auth/rbac.js';
@@ -64,7 +64,7 @@ function assertNoNulInSearchParams(urlStr: string): void {
 }
 
 export function createDeliveryRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   version: string;
 }) {

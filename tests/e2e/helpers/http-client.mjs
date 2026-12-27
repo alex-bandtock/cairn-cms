@@ -1,6 +1,6 @@
 /**
  * Opaque-box HTTP clients (Admin cookie+CSRF client & stateless Delivery/Preview client),
- * CookieJar, contract assertions, and response extractors for Cairn CMS E2E tests.
+ * CookieJar, contract assertions, and response extractors for Kist CMS E2E tests.
  */
 
 import assert from 'node:assert/strict';
@@ -336,8 +336,8 @@ export function createAdminClient(baseUrl, options = {}) {
       const effectiveCsrf = opts.csrf ?? defaultCsrfMode;
       const effectiveOrigin = normalizeBaseUrl(opts.origin ?? defaultOrigin);
       if (effectiveCsrf === 'header') {
-        if (!hasHeaderCI(headers, 'x-cairn-csrf')) {
-          headers['X-Cairn-CSRF'] = '1';
+        if (!hasHeaderCI(headers, 'x-kist-csrf')) {
+          headers['X-Kist-CSRF'] = '1';
         }
       } else if (effectiveCsrf === 'origin') {
         if (!hasHeaderCI(headers, 'origin') && effectiveOrigin) {
@@ -546,7 +546,7 @@ export function assertNoInternalLeak(res) {
 }
 
 /**
- * Assert canonical Cairn JSON error envelope `{ error: { code, message } }`.
+ * Assert canonical Kist JSON error envelope `{ error: { code, message } }`.
  * @param {object} res
  * @param {number | number[]} expectedStatus
  * @param {string | string[] | RegExp} [expectedCode]

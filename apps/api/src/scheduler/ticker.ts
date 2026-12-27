@@ -11,7 +11,7 @@ export function startSchedulerTicker(options: {
   const onError =
     options.onError ??
     ((err: unknown) => {
-      console.error('[cairn:scheduler] Tick error:', err);
+      console.error('[kist:scheduler] Tick error:', err);
     });
 
   let stopped = false;

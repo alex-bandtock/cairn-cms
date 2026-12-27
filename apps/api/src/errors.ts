@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { ZodTypeAny, z } from 'zod';
-import type { ErrorCode } from '@cairn-cms/shared';
+import type { ErrorCode } from '@kist-cms/shared';
 
 export class AppError extends Error {
   readonly status: ContentfulStatusCode;

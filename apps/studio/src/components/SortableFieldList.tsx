@@ -52,7 +52,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
     dragStateRef.current = null;
     setDraggingIndex(null);
     setDropIndex(null);
-    document.documentElement.classList.remove('cairn-dragging');
+    document.documentElement.classList.remove('kist-dragging');
     const list = listRef.current;
     if (list) {
       delete list.dataset.drop;
@@ -72,7 +72,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
     window.addEventListener('keydown', handleKeyDown);
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
-      document.documentElement.classList.remove('cairn-dragging');
+      document.documentElement.classList.remove('kist-dragging');
       if (focusRafRef.current !== null) {
         window.cancelAnimationFrame(focusRafRef.current);
         focusRafRef.current = null;
@@ -122,7 +122,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
     };
     setDraggingIndex(index);
     setDropIndex(index);
-    document.documentElement.classList.add('cairn-dragging');
+    document.documentElement.classList.add('kist-dragging');
     computeDropTarget(e.clientY);
   };
 

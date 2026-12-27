@@ -5,13 +5,13 @@ umask 077
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 COMPOSE_FILE="${COMPOSE_FILE:-${SCRIPT_DIR}/docker-compose.yml}"
 ENV_FILE="${ENV_FILE:-${SCRIPT_DIR}/.env}"
-BACKUP_DIR="${BACKUP_DIR:-/var/backups/cairn}"
+BACKUP_DIR="${BACKUP_DIR:-/var/backups/kist}"
 RETENTION_DAYS="${RETENTION_DAYS:-14}"
 OFFSITE_CMD="${OFFSITE_CMD:-}"
 
 usage() {
   cat <<'EOF'
-Cairn CMS — PostgreSQL & Local Uploads Backup Script
+Kist CMS — PostgreSQL & Local Uploads Backup Script
 
 Creates verified, timestamped backups of:
   1. PostgreSQL database (pg_dump | gzip -9, verified with gzip -t)
@@ -22,11 +22,11 @@ Usage:
   backup.sh [options]
 
 Options:
-  --backup-dir <DIR>       Destination directory (default: /var/backups/cairn)
+  --backup-dir <DIR>       Destination directory (default: /var/backups/kist)
   --retention-days <N>     Delete backup files older than N days (default: 14)
   --compose-file <PATH>    Path to docker-compose.yml (default: <script_dir>/docker-compose.yml)
   --env-file <PATH>        Path to .env file (default: <script_dir>/.env)
-  --offsite-cmd <CMD>      Optional post-backup shell command (e.g. "rclone copy /var/backups/cairn remote:cairn")
+  --offsite-cmd <CMD>      Optional post-backup shell command (e.g. "rclone copy /var/backups/kist remote:kist")
   -h, --help               Show this help message and restore instructions
 
 Environment overrides:
@@ -34,29 +34,29 @@ Environment overrides:
 
 Restore instructions:
   1. Verify checksums:
-       cd /var/backups/cairn && sha256sum -c checksums-<TIMESTAMP>.sha256
+       cd /var/backups/kist && sha256sum -c checksums-<TIMESTAMP>.sha256
   2. Restore PostgreSQL:
-       docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env stop cairn
-       gunzip -c /var/backups/cairn/db-<TIMESTAMP>.sql.gz | \
+       docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env stop kist
+       gunzip -c /var/backups/kist/db-<TIMESTAMP>.sql.gz | \
          docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env \
-         exec -T db psql -U cairn -d cairn
+         exec -T db psql -U kist -d kist
   3. Restore local uploads volume (if STORAGE_DRIVER=local):
        docker run --rm \
-         -v cairn_uploads:/dst \
-         -v /var/backups/cairn:/src:ro \
+         -v kist_uploads:/dst \
+         -v /var/backups/kist:/src:ro \
          alpine:3.21 sh -c 'rm -rf /dst/* && tar -xzf /src/uploads-<TIMESTAMP>.tar.gz -C /dst'
-  4. Restart Cairn:
-       docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env start cairn
+  4. Restart Kist:
+       docker compose -f deploy/docker/docker-compose.yml --env-file deploy/docker/.env start kist
 EOF
 }
 
 die() {
-  printf '[cairn:backup] ERROR: %s\n' "$*" >&2
+  printf '[kist:backup] ERROR: %s\n' "$*" >&2
   exit 1
 }
 
 log() {
-  printf '[cairn:backup] %s\n' "$*"
+  printf '[kist:backup] %s\n' "$*"
 }
 
 require_value() {
@@ -151,10 +151,10 @@ if [[ -f "$ENV_FILE" ]]; then
   COMPOSE_ARGS+=(--env-file "$ENV_FILE")
 fi
 
-POSTGRES_USER="$(read_env_var "POSTGRES_USER" "$ENV_FILE" "cairn")"
-POSTGRES_DB="$(read_env_var "POSTGRES_DB" "$ENV_FILE" "cairn")"
+POSTGRES_USER="$(read_env_var "POSTGRES_USER" "$ENV_FILE" "kist")"
+POSTGRES_DB="$(read_env_var "POSTGRES_DB" "$ENV_FILE" "kist")"
 STORAGE_DRIVER="$(read_env_var "STORAGE_DRIVER" "$ENV_FILE" "local")"
-COMPOSE_PROJECT="$(read_env_var "COMPOSE_PROJECT_NAME" "$ENV_FILE" "cairn")"
+COMPOSE_PROJECT="$(read_env_var "COMPOSE_PROJECT_NAME" "$ENV_FILE" "kist")"
 
 mkdir -p "$BACKUP_DIR"
 BACKUP_DIR="$(cd -- "$BACKUP_DIR" && pwd)"
@@ -186,10 +186,10 @@ chmod 600 "$DB_TMP"
 log "Verified PostgreSQL dump staging archive ($(du -h "$DB_TMP" | awk '{print $1}'))"
 
 if [[ "$STORAGE_DRIVER" == "local" ]]; then
-  CAIRN_CID="$(docker compose "${COMPOSE_ARGS[@]}" ps -q cairn || true)"
+  KIST_CID="$(docker compose "${COMPOSE_ARGS[@]}" ps -q kist || true)"
   UPLOADS_VOLUME=""
-  if [[ -n "$CAIRN_CID" ]]; then
-    UPLOADS_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/uploads"}}{{.Name}}{{end}}{{end}}' "$CAIRN_CID" 2>/dev/null || true)"
+  if [[ -n "$KIST_CID" ]]; then
+    UPLOADS_VOLUME="$(docker inspect --format '{{range .Mounts}}{{if eq .Destination "/app/uploads"}}{{.Name}}{{end}}{{end}}' "$KIST_CID" 2>/dev/null || true)"
   fi
   if [[ -z "$UPLOADS_VOLUME" ]]; then
     UPLOADS_VOLUME="${COMPOSE_PROJECT}_uploads"

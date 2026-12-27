@@ -35,7 +35,7 @@ function createBufferedIo(cwd: string, stdinLines: string[] = []) {
   };
 }
 
-describe('cairn init CLI', () => {
+describe('kist init CLI', () => {
   it('has zero runtime dependencies in package.json', async () => {
     const pkg = JSON.parse(await readFile(path.join(cliRoot, 'package.json'), 'utf8')) as {
       dependencies?: Record<string, string>;
@@ -51,15 +51,15 @@ describe('cairn init CLI', () => {
 
     const verBuf = createBufferedIo(cliRoot);
     expect(await runCli(['--version'], verBuf.io)).toBe(0);
-    expect(verBuf.getStdout()).toContain('@cairn-cms/cli v0.1.0');
+    expect(verBuf.getStdout()).toContain('@kist-cms/cli v0.1.0');
 
     const subHelpBuf = createBufferedIo(cliRoot);
     expect(await runCli(['help', 'init'], subHelpBuf.io)).toBe(0);
-    expect(subHelpBuf.getStdout()).toContain('cairn init');
+    expect(subHelpBuf.getStdout()).toContain('kist init');
   });
 
-  it('scaffolds secret-free cairn.config.json and placeholder .env.example with --yes and is idempotent', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-init-yes-'));
+  it('scaffolds secret-free kist.config.json and placeholder .env.example with --yes and is idempotent', async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-init-yes-'));
     try {
       const first = createBufferedIo(tmpDir);
       const code1 = await runCli(
@@ -76,17 +76,17 @@ describe('cairn init CLI', () => {
         first.io,
       );
       expect(code1).toBe(0);
-      expect(first.getStdout()).toContain('Created cairn.config.json');
+      expect(first.getStdout()).toContain('Created kist.config.json');
       expect(first.getStdout()).toContain('Created .env.example');
 
-      const config = JSON.parse(await readFile(path.join(tmpDir, 'cairn.config.json'), 'utf8')) as Record<
+      const config = JSON.parse(await readFile(path.join(tmpDir, 'kist.config.json'), 'utf8')) as Record<
         string,
         unknown
       >;
       expect(config).toEqual({
         url: 'https://cms.forthpantry.org.uk',
         space: 'forth-community-pantry',
-        typesOut: './src/cairn.types.ts',
+        typesOut: './src/kist.types.ts',
         defaultLocale: 'en-GB',
         framework: 'astro',
       });
@@ -94,26 +94,26 @@ describe('cairn init CLI', () => {
       expect(config).not.toHaveProperty('key');
 
       const envExample = await readFile(path.join(tmpDir, '.env.example'), 'utf8');
-      expect(envExample).toContain('CAIRN_URL=https://cms.forthpantry.org.uk');
-      expect(envExample).toContain('CAIRN_DELIVERY_KEY=crn_live_your_delivery_key_here');
+      expect(envExample).toContain('KIST_URL=https://cms.forthpantry.org.uk');
+      expect(envExample).toContain('KIST_DELIVERY_KEY=crn_live_your_delivery_key_here');
 
       // Customize config and re-run --yes without --force: must preserve existing files
-      await writeFile(path.join(tmpDir, 'cairn.config.json'), '{"custom":true}\n', 'utf8');
+      await writeFile(path.join(tmpDir, 'kist.config.json'), '{"custom":true}\n', 'utf8');
       const second = createBufferedIo(tmpDir);
       const code2 = await runCli(['init', '--yes'], second.io);
       expect(code2).toBe(0);
-      expect(second.getStdout()).toContain('Kept existing cairn.config.json');
-      expect(await readFile(path.join(tmpDir, 'cairn.config.json'), 'utf8')).toBe('{"custom":true}\n');
+      expect(second.getStdout()).toContain('Kept existing kist.config.json');
+      expect(await readFile(path.join(tmpDir, 'kist.config.json'), 'utf8')).toBe('{"custom":true}\n');
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
   });
 
   it('NEVER overwrites an existing .env even with --force and --key, and writes new .env with mode 0600 when absent', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-init-env-'));
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-init-env-'));
     try {
       const existingEnvPath = path.join(tmpDir, '.env');
-      const originalSecret = 'CAIRN_DELIVERY_KEY=crn_live_existing_do_not_touch\n';
+      const originalSecret = 'KIST_DELIVERY_KEY=crn_live_existing_do_not_touch\n';
       await writeFile(existingEnvPath, originalSecret, 'utf8');
 
       const guarded = createBufferedIo(tmpDir);
@@ -156,7 +156,7 @@ describe('cairn init CLI', () => {
       expect(codeFresh).toBe(0);
       const newEnvPath = path.join(freshDir, '.env');
       const newEnvContent = await readFile(newEnvPath, 'utf8');
-      expect(newEnvContent).toContain('CAIRN_DELIVERY_KEY=crn_live_fresh_key_123456');
+      expect(newEnvContent).toContain('KIST_DELIVERY_KEY=crn_live_fresh_key_123456');
       const info = await stat(newEnvPath);
       expect(info.mode & 0o777).toBe(0o600);
     } finally {
@@ -165,7 +165,7 @@ describe('cairn init CLI', () => {
   });
 
   it('supports interactive prompts via readline and rejects invalid --framework', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-init-interactive-'));
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-init-interactive-'));
     try {
       const interactive = createBufferedIo(tmpDir, [
         'https://pantry.example.org',
@@ -176,7 +176,7 @@ describe('cairn init CLI', () => {
       ]);
       const code = await runCli(['init'], interactive.io);
       expect(code).toBe(0);
-      const config = JSON.parse(await readFile(path.join(tmpDir, 'cairn.config.json'), 'utf8')) as Record<
+      const config = JSON.parse(await readFile(path.join(tmpDir, 'kist.config.json'), 'utf8')) as Record<
         string,
         unknown
       >;
@@ -225,13 +225,13 @@ describe('cairn init CLI', () => {
     ];
 
     for (const tc of cases) {
-      const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-init-inject-'));
+      const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-init-inject-'));
       try {
         const buf = createBufferedIo(tmpDir);
         const code = await runCli([...tc.args, '--dir', tmpDir], buf.io);
         expect(code, `Expected failure for ${tc.name}`).toBe(1);
         expect(buf.getStderr()).toContain('Error:');
-        for (const f of ['cairn.config.json', '.env.example', '.env']) {
+        for (const f of ['kist.config.json', '.env.example', '.env']) {
           await expect(stat(path.join(tmpDir, f))).rejects.toThrow();
         }
       } finally {

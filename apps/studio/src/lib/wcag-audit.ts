@@ -3,7 +3,7 @@ import {
   type FieldDefinition,
   type RichTextDocument,
   type RichTextNode,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import type { AssetDTO, WcagViolationDetail } from './types';
 import { isPlainObject } from './entry-fields';
 

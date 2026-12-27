@@ -7,7 +7,7 @@ import {
   type FieldType,
   type FieldValidations,
   type SelectOption,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
 import {
@@ -417,7 +417,7 @@ export function ContentTypeEditorPage() {
 
   if (isNew && !canManage) {
     return (
-      <AppShell title="New Content Type" pageTitle="New Content Type | Cairn Studio">
+      <AppShell title="New Content Type" pageTitle="New Content Type | Kist Studio">
         <div className="banner banner-warning" role="alert">
           <div className="banner-content stack-sm">
             <span>Only space administrators can create or edit content types.</span>
@@ -440,10 +440,10 @@ export function ContentTypeEditorPage() {
   return (
     <AppShell
       title={isNew ? 'New Content Type' : name || 'Content Type'}
-      pageTitle={isNew ? 'New Content Type | Cairn Studio' : `Edit ${name || typeId} | Cairn Studio`}
+      pageTitle={isNew ? 'New Content Type | Kist Studio' : `Edit ${name || typeId} | Kist Studio`}
       subtitle={
         isNew
-          ? 'Design a structured schema using any of Cairn’s 12 field types.'
+          ? 'Design a structured schema using any of Kist’s 12 field types.'
           : `Schema API ID: ${apiId}`
       }
       actions={

@@ -1,6 +1,6 @@
 import type { MiddlewareHandler } from 'hono';
 import { and, desc, eq, isNull } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import { apiKeys, auditLogs, type SpaceRow } from '../db/schema.js';
 import { generateSecureToken, sha256Hex } from '../auth/session.js';
 import { UUID_REGEX, findSpaceByIdentifier } from '../auth/rbac.js';
@@ -92,7 +92,7 @@ export function toApiKeyDto(row: {
 }
 
 export async function listApiKeys(
-  db: CairnDb,
+  db: KistDb,
   spaceId: string,
   options?: { includeRevoked?: boolean },
 ): Promise<ApiKeyDTO[]> {
@@ -110,7 +110,7 @@ export async function listApiKeys(
 }
 
 export async function createApiKey(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   input: { name: string; type: ApiKeyType },
   actorUserId: string | null,
@@ -158,7 +158,7 @@ export async function createApiKey(
 }
 
 export async function revokeApiKey(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   keyId: string,
   actorUserId: string,
@@ -228,7 +228,7 @@ function parsePreviewFlag(
  * and updates `last_used_at`.
  */
 export function authenticateDeliveryKey(
-  db: CairnDb,
+  db: KistDb,
 ): MiddlewareHandler<DeliveryAppEnv> {
   return async (c, next) => {
     const authHeader = c.req.header('authorization');
@@ -285,7 +285,7 @@ export function authenticateDeliveryKey(
 
     const isPreview = parsePreviewFlag(
       c.req.query('preview'),
-      c.req.header('x-cairn-preview'),
+      c.req.header('x-kist-preview'),
     );
 
     if (isPreview && keyRow.type !== 'preview') {
@@ -314,8 +314,8 @@ export function authenticateDeliveryKey(
         .where(eq(apiKeys.id, keyRow.id));
     }
 
-    c.header('X-Cairn-Quota-Limit', String(usage.limit));
-    c.header('X-Cairn-Quota-Remaining', String(usage.remaining));
+    c.header('X-Kist-Quota-Limit', String(usage.limit));
+    c.header('X-Kist-Quota-Remaining', String(usage.remaining));
 
     c.set('deliverySpace', space);
     c.set('apiKey', keyRow);

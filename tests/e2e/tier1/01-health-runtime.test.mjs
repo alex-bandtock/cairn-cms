@@ -91,7 +91,7 @@ describe('Tier 1 — Health, Runtime & OpenAPI', () => {
 
     if (!cfg.expectSpa && rootRes.status === 404 && !rootCt.includes('text/html')) {
       t.skip(
-        'ADMIN_DIST_DIR SPA is not mounted (CAIRN_EXPECT_SPA=false); set CAIRN_EXPECT_SPA=true once M3 Studio is built'
+        'ADMIN_DIST_DIR SPA is not mounted (KIST_EXPECT_SPA=false); set KIST_EXPECT_SPA=true once M3 Studio is built'
       );
       return;
     }
@@ -164,7 +164,7 @@ describe('Tier 1 — Health, Runtime & OpenAPI', () => {
       if (probe.status === 200 && probe.json?.mode === 'multi-tenant') {
         targetUrl = cfg.baseUrl;
       } else {
-        t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+        t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
         return;
       }
     }

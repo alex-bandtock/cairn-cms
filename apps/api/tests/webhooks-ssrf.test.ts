@@ -183,7 +183,7 @@ describe('BE-20: HMAC-SHA256 Webhooks & Strict SSRF Guard', () => {
           method: 'POST',
           json: {
             name: 'Rebinding Target',
-            url: 'https://hooks.charity-example.org/cairn',
+            url: 'https://hooks.charity-example.org/kist',
             events: ['entry.published'],
           },
         },
@@ -342,10 +342,10 @@ describe('BE-20: HMAC-SHA256 Webhooks & Strict SSRF Guard', () => {
 
         const lastReq = received.find((r) => r.path === '/ok')!;
         expect(lastReq).toBeDefined();
-        expect(lastReq.headers['x-cairn-event']).toBe('webhook.test');
-        expect(lastReq.headers['x-cairn-delivery']).toBe(testRes.data.delivery.id);
-        const ts = String(lastReq.headers['x-cairn-timestamp']);
-        const sig = String(lastReq.headers['x-cairn-signature-256']);
+        expect(lastReq.headers['x-kist-event']).toBe('webhook.test');
+        expect(lastReq.headers['x-kist-delivery']).toBe(testRes.data.delivery.id);
+        const ts = String(lastReq.headers['x-kist-timestamp']);
+        const sig = String(lastReq.headers['x-kist-signature-256']);
         const expectedSig = signWebhookPayload(secret, ts, lastReq.body);
         expect(
           crypto.timingSafeEqual(Buffer.from(sig), Buffer.from(expectedSig)),
@@ -509,8 +509,8 @@ describe('BE-20: HMAC-SHA256 Webhooks & Strict SSRF Guard', () => {
 
         const customReq = received.slice(beforeCount).find((r) => r.path === '/ok')!;
         expect(customReq).toBeDefined();
-        const customTs = String(customReq.headers['x-cairn-timestamp']);
-        const customSig = String(customReq.headers['x-cairn-signature-256']);
+        const customTs = String(customReq.headers['x-kist-timestamp']);
+        const customSig = String(customReq.headers['x-kist-signature-256']);
         const expectedCustomSig = signWebhookPayload(customSecret, customTs, customReq.body);
         expect(
           crypto.timingSafeEqual(Buffer.from(customSig), Buffer.from(expectedCustomSig)),

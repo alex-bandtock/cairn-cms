@@ -58,13 +58,13 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
   });
 
   it('LocalStorageAdapter supports atomic CRUD and blocks traversal, null-bytes, and symlink escape', async () => {
-    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-local-store-'));
-    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-outside-'));
+    const root = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-local-store-'));
+    const outside = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-outside-'));
     tempDirs.push(root, outside);
 
     const adapter = new LocalStorageAdapter({ rootDir: root });
     const key = 'spaces/s1/photo-1.bin';
-    const payload = Buffer.from('hello-cairn-local-storage');
+    const payload = Buffer.from('hello-kist-local-storage');
 
     expect(await adapter.exists(key)).toBe(false);
     expect(await adapter.get(key)).toBeNull();
@@ -268,7 +268,7 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
       }
 
       // GCS Upload endpoint
-      if (url.pathname === '/upload/storage/v1/b/cairn-bucket/o' && req.method === 'POST') {
+      if (url.pathname === '/upload/storage/v1/b/kist-bucket/o' && req.method === 'POST') {
         expect(url.searchParams.get('uploadType')).toBe('media');
         const name = url.searchParams.get('name')!;
         const body = await readBody(req);
@@ -279,7 +279,7 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
       }
 
       // GCS Object endpoint (verify %2F encoding in raw URL)
-      const objPrefix = '/storage/v1/b/cairn-bucket/o/';
+      const objPrefix = '/storage/v1/b/kist-bucket/o/';
       if (url.pathname.startsWith(objPrefix)) {
         const rawEncodedName = req.url!.split('?')[0]!.slice(objPrefix.length);
         expect(rawEncodedName).toContain('%2F');
@@ -329,11 +329,11 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
 
     // 1. Test RS256 Service Account JWT + token caching + 401 retry
     const saAdapter = new GcsStorageAdapter({
-      bucket: 'cairn-bucket',
+      bucket: 'kist-bucket',
       apiBaseUrl: baseUrl,
       tokenUrl: `${baseUrl}/token`,
       credentialsJson: JSON.stringify({
-        client_email: 'cairn-sa@charity-proj.iam.gserviceaccount.com',
+        client_email: 'kist-sa@charity-proj.iam.gserviceaccount.com',
         private_key: privatePem,
       }),
     });
@@ -357,7 +357,7 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
 
     // 2. Test GCE/Cloud Run Metadata Server fallback
     const metaAdapter = new GcsStorageAdapter({
-      bucket: 'cairn-bucket',
+      bucket: 'kist-bucket',
       apiBaseUrl: baseUrl,
       metadataUrl: `${baseUrl}/metadata/token`,
     });
@@ -419,7 +419,7 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
       });
       expect(authHeader).toBe(recomputed.Authorization);
 
-      const prefix = '/cairn-media/';
+      const prefix = '/kist-media/';
       expect(url.pathname.startsWith(prefix)).toBe(true);
       const key = decodeURIComponent(url.pathname.slice(prefix.length));
 
@@ -457,7 +457,7 @@ describe('BE-18 Storage Adapters (Local, Zero-SDK GCS RS256/Metadata, Zero-SDK S
     servers.push(server);
 
     const s3 = new S3StorageAdapter({
-      bucket: 'cairn-media',
+      bucket: 'kist-media',
       region,
       endpoint: baseUrl,
       accessKeyId,

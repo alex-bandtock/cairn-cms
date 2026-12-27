@@ -6,7 +6,7 @@ import {
   REGULATOR_INFO,
   slugifyText,
   type CharityRegulator,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { FieldWrapper } from '../components/FieldWrapper';
@@ -376,7 +376,7 @@ export function SuperAdminPage() {
   return (
     <AppShell
       title="Super-Admin Console"
-      pageTitle="Super-Admin Console | Cairn Studio"
+      pageTitle="Super-Admin Console | Kist Studio"
       subtitle="Approve UK charity space requests, verify OSCR/CCEW/CCNI registrations, and manage multi-tenant quotas."
       actions={
         <button

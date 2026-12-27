@@ -1,16 +1,16 @@
-# Cairn CMS — Google Cloud Run Terraform Example Variables
+# Kist CMS — Google Cloud Run Terraform Example Variables
 # Copy to terraform.tfvars (gitignored) and customise before running `terraform apply`.
 
 project_id = "my-charity-gcp-project"
 region     = "europe-west2" # London (UK GDPR default)
 
-service_name = "cairn-cms"
-image        = "europe-west2-docker.pkg.dev/my-charity-gcp-project/cairn-cms/cairn-cms:latest"
+service_name = "kist-cms"
+image        = "europe-west2-docker.pkg.dev/my-charity-gcp-project/kist-cms/kist-cms:latest"
 
 # Tenancy mode:
 #   "single-tenant" (default) — auto-bootstraps one charity space
 #   "multi-tenant"            — hosted SaaS for multiple charities + /request-space queue
-cairn_mode = "single-tenant"
+kist_mode = "single-tenant"
 
 default_space_slug = "forth-community-pantry"
 default_space_name = "Forth Community Pantry"
@@ -25,7 +25,7 @@ max_instances    = 5
 db_tier = "db-f1-micro"
 
 # Optional: near-£0/mo external PostgreSQL (Neon / Supabase free tier) — skips Cloud SQL completely
-# external_database_url = "postgresql://user:password@ep-example.eu-west-2.aws.neon.tech/cairn?sslmode=require"
+# external_database_url = "postgresql://user:password@ep-example.eu-west-2.aws.neon.tech/kist?sslmode=require"
 
 # Optional: set to the `service_url` output (or your custom domain) after the first `terraform apply`
 # so Magic Links, Space Invites, OAuth callbacks, and /api/v1/openapi.json emit the live HTTPS URL.

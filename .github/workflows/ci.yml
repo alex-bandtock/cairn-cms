@@ -23,20 +23,20 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_USER: cairn
-          POSTGRES_PASSWORD: cairn
-          POSTGRES_DB: cairn
+          POSTGRES_USER: kist
+          POSTGRES_PASSWORD: kist
+          POSTGRES_DB: kist
         ports:
           - 5432:5432
         options: >-
-          --health-cmd "pg_isready -U cairn -d cairn"
+          --health-cmd "pg_isready -U kist -d kist"
           --health-interval 5s
           --health-timeout 5s
           --health-retries 12
 
     env:
-      DATABASE_URL: postgresql://cairn:cairn@127.0.0.1:5432/cairn
-      TEST_DATABASE_URL: postgresql://cairn:cairn@127.0.0.1:5432/cairn_test
+      DATABASE_URL: postgresql://kist:kist@127.0.0.1:5432/kist
+      TEST_DATABASE_URL: postgresql://kist:kist@127.0.0.1:5432/kist_test
       NODE_ENV: test
 
     steps:
@@ -71,7 +71,7 @@ jobs:
       - name: Run all test suites against PostgreSQL 16
         run: pnpm test
 
-      - name: Verify live seed & cairn typegen against compiled API
+      - name: Verify live seed & kist typegen against compiled API
         run: |
           set -euo pipefail
           SEED_DELIVERY_KEY="crn_live_ci_typegen_key_000001" \
@@ -134,7 +134,7 @@ jobs:
           ./deploy/gcp/deploy-gcp.sh --help >/dev/null
           ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --dry-run >/dev/null
           ./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --mode multi-tenant --dry-run >/dev/null
-          OUT="$(./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --external-db "postgresql://u:ci_super_secret@ep.neon.tech/cairn?sslmode=require&password=ci_query_secret&sslpassword=ci_ssl_secret" --dry-run)"
+          OUT="$(./deploy/gcp/deploy-gcp.sh --project ci-dry-run-project --external-db "postgresql://u:ci_super_secret@ep.neon.tech/kist?sslmode=require&password=ci_query_secret&sslpassword=ci_ssl_secret" --dry-run)"
           if printf '%s' "$OUT" | grep -Eq "ci_super_secret|ci_query_secret|ci_ssl_secret"; then
             echo "ERROR: --external-db secret leaked in --dry-run output" >&2
             exit 1
@@ -155,7 +155,7 @@ jobs:
           POSTGRES_PASSWORD=ci_dummy_pg_pass \
           SESSION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
           CRON_SECRET=fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210 \
-          CAIRN_DOMAIN=cms.example.org \
+          KIST_DOMAIN=cms.example.org \
           ACME_EMAIL=ops@example.org \
           docker compose -f deploy/docker/docker-compose.yml config --quiet
 
@@ -197,14 +197,14 @@ jobs:
           file: ./Dockerfile
           load: true
           push: false
-          tags: cairn-cms:ci
+          tags: kist-cms:ci
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
       - name: Enforce image size cap (< 220 MiB)
         run: |
           set -euo pipefail
-          SIZE_BYTES="$(docker image inspect cairn-cms:ci --format '{{.Size}}')"
+          SIZE_BYTES="$(docker image inspect kist-cms:ci --format '{{.Size}}')"
           MAX_BYTES=230686720
           SIZE_MIB="$(awk -v b="$SIZE_BYTES" 'BEGIN { printf "%.2f", b / 1048576 }')"
           echo "Production image size: ${SIZE_BYTES} bytes (${SIZE_MIB} MiB; limit 220.00 MiB)"
@@ -216,12 +216,12 @@ jobs:
       - name: Live production container smoke test (PORT=8080, SPA, sharp WebP, SIGTERM)
         run: |
           set -euo pipefail
-          NET_NAME="cairn-ci-net"
-          PG_NAME="cairn-ci-pg"
-          APP_NAME="cairn-ci-app"
-          COOKIES="/tmp/cairn-ci-cookies.txt"
-          PNG_FILE="/tmp/cairn-ci-smoke.png"
-          WEBP_FILE="/tmp/cairn-ci-smoke.webp"
+          NET_NAME="kist-ci-net"
+          PG_NAME="kist-ci-pg"
+          APP_NAME="kist-ci-app"
+          COOKIES="/tmp/kist-ci-cookies.txt"
+          PNG_FILE="/tmp/kist-ci-smoke.png"
+          WEBP_FILE="/tmp/kist-ci-smoke.webp"
           CRON_SECRET="fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210"
 
           cleanup() {
@@ -233,13 +233,13 @@ jobs:
 
           docker network create "$NET_NAME"
           docker run -d --name "$PG_NAME" --network "$NET_NAME" \
-            -e POSTGRES_USER=cairn \
-            -e POSTGRES_PASSWORD=cairn \
-            -e POSTGRES_DB=cairn \
+            -e POSTGRES_USER=kist \
+            -e POSTGRES_PASSWORD=kist \
+            -e POSTGRES_DB=kist \
             postgres:16-alpine
 
           for _ in $(seq 1 30); do
-            if docker exec "$PG_NAME" pg_isready -U cairn -d cairn >/dev/null 2>&1; then
+            if docker exec "$PG_NAME" pg_isready -U kist -d kist >/dev/null 2>&1; then
               break
             fi
             sleep 1
@@ -251,14 +251,14 @@ jobs:
             -e PORT=8080 \
             -e HOST=0.0.0.0 \
             -e APP_URL=http://127.0.0.1:8080 \
-            -e CAIRN_MODE=single-tenant \
-            -e DATABASE_URL=postgresql://cairn:cairn@cairn-ci-pg:5432/cairn \
+            -e KIST_MODE=single-tenant \
+            -e DATABASE_URL=postgresql://kist:kist@kist-ci-pg:5432/kist \
             -e SESSION_SECRET=0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef \
             -e CRON_SECRET="$CRON_SECRET" \
             -e STORAGE_DRIVER=local \
             -e AUTO_MIGRATE=true \
             -e INTERNAL_SCHEDULER_ENABLED=false \
-            cairn-cms:ci
+            kist-cms:ci
 
           # 1. Verify non-root user
           UID_NUM="$(docker exec "$APP_NAME" id -u)"
@@ -317,7 +317,7 @@ jobs:
           PY
 
           ASSET_ID="$(curl -sf -b "$COOKIES" \
-            -H "X-Cairn-CSRF: 1" \
+            -H "X-Kist-CSRF: 1" \
             -F "file=@${PNG_FILE};type=image/png" \
             -F "altText=CI smoke test image" \
             http://127.0.0.1:8080/api/admin/spaces/forth-community-pantry/assets \

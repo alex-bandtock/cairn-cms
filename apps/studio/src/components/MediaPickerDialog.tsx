@@ -415,7 +415,7 @@ export function MediaPickerDialog({
           {uploadProgress !== null ? (
             <div className="stack-sm">
               <span className="small-text muted">Uploading… {uploadProgress}%</span>
-              <progress className="cairn-progress" max={100} value={uploadProgress} />
+              <progress className="kist-progress" max={100} value={uploadProgress} />
             </div>
           ) : null}
 

@@ -1,16 +1,16 @@
-import { CairnApiError } from './errors.js';
+import { KistApiError } from './errors.js';
 import { hydrateIncludes } from './hydrate.js';
 import { getImageUrl } from './media.js';
 import type {
-  CairnAsset,
-  CairnAssetsResponse,
-  CairnClient,
-  CairnClientConfig,
-  CairnCollectionResponse,
-  CairnContentType,
-  CairnEntry,
-  CairnFieldFilterValue,
-  CairnIncludes,
+  KistAsset,
+  KistAssetsResponse,
+  KistClient,
+  KistClientConfig,
+  KistCollectionResponse,
+  KistContentType,
+  KistEntry,
+  KistFieldFilterValue,
+  KistIncludes,
   GetAssetOptions,
   GetAssetsOptions,
   GetEntriesOptions,
@@ -25,8 +25,8 @@ interface SingleEntryEnvelope<TFields> {
     locale: string;
     preview: boolean;
   };
-  item: CairnEntry<TFields>;
-  includes: CairnIncludes;
+  item: KistEntry<TFields>;
+  includes: KistIncludes;
 }
 
 interface ContentTypesEnvelope {
@@ -35,7 +35,7 @@ interface ContentTypesEnvelope {
     space: string;
   };
   total: number;
-  items: CairnContentType[];
+  items: KistContentType[];
 }
 
 interface SingleContentTypeEnvelope {
@@ -43,7 +43,7 @@ interface SingleContentTypeEnvelope {
     type: 'ContentType';
     space: string;
   };
-  item: CairnContentType;
+  item: KistContentType;
 }
 
 interface SingleAssetEnvelope {
@@ -52,21 +52,21 @@ interface SingleAssetEnvelope {
     space: string;
     locale: string;
   };
-  item: CairnAsset;
+  item: KistAsset;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
 
 function requireNonEmptyString(value: unknown, fieldName: string): string {
   if (typeof value !== 'string' || value.trim().length === 0) {
-    throw new TypeError(`CairnClientConfig.${fieldName} must be a non-empty string`);
+    throw new TypeError(`KistClientConfig.${fieldName} must be a non-empty string`);
   }
   return value.trim();
 }
 
 function appendFilters(
   params: URLSearchParams,
-  filters: Record<string, CairnFieldFilterValue> | undefined,
+  filters: Record<string, KistFieldFilterValue> | undefined,
 ): void {
   if (!filters || typeof filters !== 'object') {
     return;
@@ -133,11 +133,11 @@ function isErrorEnvelope(
 }
 
 /**
- * Creates a zero-dependency Cairn CMS Delivery & Preview API client.
+ * Creates a zero-dependency Kist CMS Delivery & Preview API client.
  */
-export function createCairnClient(config: CairnClientConfig): CairnClient {
+export function createKistClient(config: KistClientConfig): KistClient {
   if (!config || typeof config !== 'object') {
-    throw new TypeError('createCairnClient requires a configuration object');
+    throw new TypeError('createKistClient requires a configuration object');
   }
 
   const baseUrl = requireNonEmptyString(config.baseUrl, 'baseUrl').replace(/\/+$/, '');
@@ -204,7 +204,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
 
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
-        const timeoutErr = new Error(`Cairn API request timed out after ${timeoutMs}ms`);
+        const timeoutErr = new Error(`Kist API request timed out after ${timeoutMs}ms`);
         timeoutErr.name = 'TimeoutError';
         controller.abort(timeoutErr);
       }, timeoutMs);
@@ -240,7 +240,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
       }
 
       if (isErrorEnvelope(parsedBody)) {
-        throw new CairnApiError(parsedBody.error.message, {
+        throw new KistApiError(parsedBody.error.message, {
           status: response.status,
           code: parsedBody.error.code,
           details: parsedBody.error.details,
@@ -248,7 +248,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
         });
       }
 
-      throw new CairnApiError(
+      throw new KistApiError(
         response.statusText || `HTTP ${response.status}`,
         {
           status: response.status,
@@ -280,7 +280,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
   async function getEntries<TFields = Record<string, unknown>>(
     contentTypeOrOptions?: string | GetEntriesOptions,
     maybeOptions?: Omit<GetEntriesOptions, 'contentType'>,
-  ): Promise<CairnCollectionResponse<CairnEntry<TFields>>> {
+  ): Promise<KistCollectionResponse<KistEntry<TFields>>> {
     let options: GetEntriesOptions;
     if (typeof contentTypeOrOptions === 'string') {
       options = { ...maybeOptions, contentType: contentTypeOrOptions };
@@ -308,7 +308,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
 
     appendFilters(params, options.filters);
 
-    const envelope = (await requestJson<CairnCollectionResponse<CairnEntry<TFields>>>(
+    const envelope = (await requestJson<KistCollectionResponse<KistEntry<TFields>>>(
       '/entries',
       params,
       options.signal,
@@ -331,7 +331,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
   async function fetchSingleEntry<TFields>(
     path: string,
     options?: GetEntryOptions,
-  ): Promise<CairnEntry<TFields> | null> {
+  ): Promise<KistEntry<TFields> | null> {
     const params = buildEntryParams(options);
     const envelope = await requestJson<SingleEntryEnvelope<TFields>>(
       path,
@@ -352,13 +352,13 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
       : envelope.item;
   }
 
-  const client: CairnClient = {
+  const client: KistClient = {
     getEntries,
 
     async getEntry<TFields = Record<string, unknown>>(
       id: string,
       options?: GetEntryOptions,
-    ): Promise<CairnEntry<TFields> | null> {
+    ): Promise<KistEntry<TFields> | null> {
       return fetchSingleEntry<TFields>(`/entries/${encodePathSegment(id, 'id')}`, options);
     },
 
@@ -366,7 +366,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
       contentType: string,
       slug: string,
       options?: GetEntryOptions,
-    ): Promise<CairnEntry<TFields> | null> {
+    ): Promise<KistEntry<TFields> | null> {
       return fetchSingleEntry<TFields>(
         `/by-slug/${encodePathSegment(contentType, 'contentType')}/${encodePathSegment(slug, 'slug')}`,
         options,
@@ -376,11 +376,11 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
     async getSingleton<TFields = Record<string, unknown>>(
       apiId: string,
       options?: GetEntryOptions,
-    ): Promise<CairnEntry<TFields> | null> {
+    ): Promise<KistEntry<TFields> | null> {
       return fetchSingleEntry<TFields>(`/singletons/${encodePathSegment(apiId, 'apiId')}`, options);
     },
 
-    async getContentTypes(options?: { signal?: AbortSignal }): Promise<CairnContentType[]> {
+    async getContentTypes(options?: { signal?: AbortSignal }): Promise<KistContentType[]> {
       const envelope = (await requestJson<ContentTypesEnvelope>(
         '/content-types',
         undefined,
@@ -393,7 +393,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
     async getContentType(
       apiId: string,
       options?: { signal?: AbortSignal },
-    ): Promise<CairnContentType | null> {
+    ): Promise<KistContentType | null> {
       const envelope = await requestJson<SingleContentTypeEnvelope>(
         `/content-types/${encodePathSegment(apiId, 'apiId')}`,
         undefined,
@@ -403,7 +403,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
       return envelope ? envelope.item : null;
     },
 
-    async getAssets(options?: GetAssetsOptions): Promise<CairnAssetsResponse> {
+    async getAssets(options?: GetAssetsOptions): Promise<KistAssetsResponse> {
       const params = new URLSearchParams();
       const locale = options?.locale ?? defaultLocale;
       if (locale) {
@@ -422,7 +422,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
         params.set('skip', String(options.skip));
       }
 
-      return (await requestJson<CairnAssetsResponse>(
+      return (await requestJson<KistAssetsResponse>(
         '/assets',
         params,
         options?.signal,
@@ -433,7 +433,7 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
     async getAsset(
       assetId: string,
       options?: GetAssetOptions,
-    ): Promise<CairnAsset | null> {
+    ): Promise<KistAsset | null> {
       const params = new URLSearchParams();
       const locale = options?.locale ?? defaultLocale;
       if (locale) {
@@ -449,14 +449,14 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
     },
 
     getImageUrl(
-      assetOrUrl: CairnAsset | string,
+      assetOrUrl: KistAsset | string,
       transforms?: ImageTransformOptions,
     ): string {
       return getImageUrl(assetOrUrl, transforms, baseUrl);
     },
 
-    withPreview(previewKey?: string): CairnClient {
-      return createCairnClient({
+    withPreview(previewKey?: string): KistClient {
+      return createKistClient({
         baseUrl,
         space,
         apiKey: previewKey !== undefined ? previewKey : apiKey,

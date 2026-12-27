@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import type { AppEnv } from '../types.js';
 import { requireCapability } from '../auth/rbac.js';
 import { parseJsonBody } from '../errors.js';
@@ -22,7 +22,7 @@ const createApiKeySchema = z
   })
   .strict();
 
-export function createApiKeyAdminRoutes(deps: { db: CairnDb }) {
+export function createApiKeyAdminRoutes(deps: { db: KistDb }) {
   const { db } = deps;
   const app = new Hono<AppEnv>();
 

@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import type { Pool } from 'pg';
-import { createDb, type CairnDb } from '../../src/db/index.js';
+import { createDb, type KistDb } from '../../src/db/index.js';
 import { parseEnv, type Env } from '../../src/config/env.js';
 import { createApp } from '../../src/app.js';
 import { LocalStorageAdapter } from '../../src/media/storage/local.js';
@@ -136,8 +136,8 @@ export class TestClient {
       }
     }
 
-    if (mutating && options.csrf !== false && !headers.has('x-cairn-csrf')) {
-      headers.set('x-cairn-csrf', '1');
+    if (mutating && options.csrf !== false && !headers.has('x-kist-csrf')) {
+      headers.set('x-kist-csrf', '1');
     }
 
     let body = options.body;
@@ -171,7 +171,7 @@ export class TestClient {
 }
 
 export interface TestContext {
-  db: CairnDb;
+  db: KistDb;
   pool: Pool;
   env: Env;
   storage: StorageAdapter;
@@ -193,14 +193,14 @@ export async function createTestContext(options?: {
   webhookDnsLookup?: DnsLookupFn;
   webhookTimeoutMs?: number;
 }): Promise<TestContext> {
-  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-api-test-'));
+  const uploadDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-api-test-'));
   const databaseUrl = getTestDatabaseUrl();
 
   const env = parseEnv({
     NODE_ENV: 'test',
     DATABASE_URL: databaseUrl,
     APP_URL: 'http://localhost:3000',
-    CAIRN_MODE: 'single-tenant',
+    KIST_MODE: 'single-tenant',
     STORAGE_DRIVER: 'local',
     UPLOAD_DIR: uploadDir,
     AUTO_MIGRATE: 'false',

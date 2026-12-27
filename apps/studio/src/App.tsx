@@ -1,6 +1,6 @@
 import React from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
-import { CairnEmblem } from './components/Icons';
+import { KistEmblem } from './components/Icons';
 import { LiveAnnouncerProvider } from './components/LiveAnnouncer';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { ContentTypeEditorPage } from './pages/ContentTypeEditorPage';
@@ -39,7 +39,7 @@ function RequireAuthSpace({ children }: { children: React.ReactNode }) {
       <div className="auth-shell">
         <main id="main-content" className="auth-card stack">
           <div className="auth-brand">
-            <CairnEmblem size={32} />
+            <KistEmblem size={32} />
             <h1 style={{ margin: 0, fontSize: '1.45rem' }}>No Charity Space Yet</h1>
           </div>
           <p className="muted">
@@ -84,7 +84,7 @@ function StudioRoutes() {
       <div className="auth-shell">
         <main id="main-content" className="auth-card row" role="status" aria-live="polite">
           <div className="spinner" aria-hidden="true" />
-          <span>Starting Cairn Studio…</span>
+          <span>Starting Kist Studio…</span>
         </main>
       </div>
     );
@@ -95,8 +95,8 @@ function StudioRoutes() {
       <div className="auth-shell">
         <main id="main-content" className="auth-card stack">
           <div className="auth-brand">
-            <CairnEmblem size={32} />
-            <h1 style={{ margin: 0, fontSize: '1.45rem' }}>Cairn Studio Unavailable</h1>
+            <KistEmblem size={32} />
+            <h1 style={{ margin: 0, fontSize: '1.45rem' }}>Kist Studio Unavailable</h1>
           </div>
           <p className="muted">{error}</p>
           <div>

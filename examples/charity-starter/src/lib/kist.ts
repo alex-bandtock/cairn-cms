@@ -1,14 +1,14 @@
 import {
-  CairnApiError,
-  createCairnClient,
+  KistApiError,
+  createKistClient,
   getImageUrl,
   renderRichTextToHtml,
-  type CairnAsset,
-  type CairnClient,
-  type CairnEntry,
+  type KistAsset,
+  type KistClient,
+  type KistEntry,
   type ImageTransformOptions,
   type RichTextDocument,
-} from '@cairn-cms/sdk';
+} from '@kist-cms/sdk';
 import type { SiteLocale } from './types';
 
 function readEnv(key: string): string | undefined {
@@ -21,12 +21,12 @@ function readEnv(key: string): string | undefined {
 }
 
 export interface RequestContext {
-  client: CairnClient | null;
+  client: KistClient | null;
   locale: SiteLocale;
   preview: boolean;
   previewWarning: string | null;
   configError: string | null;
-  cairnUrl: string;
+  kistUrl: string;
   publicUrl: string;
   space: string;
   url: URL;
@@ -41,21 +41,21 @@ export function getRequestContext(
   const previewRequested = previewParam === '1' || previewParam === 'true';
   const locale: SiteLocale = url.searchParams.get('lang') === 'gd' ? 'gd' : 'en-GB';
 
-  const cairnUrl = (readEnv('CAIRN_URL') ?? 'http://localhost:3000').replace(/\/+$/, '');
-  const publicUrl = (readEnv('CAIRN_PUBLIC_URL') ?? cairnUrl).replace(/\/+$/, '');
-  const space = readEnv('CAIRN_SPACE') ?? 'forth-community-pantry';
-  const deliveryKey = readEnv('CAIRN_DELIVERY_KEY');
-  const previewKey = readEnv('CAIRN_PREVIEW_KEY');
+  const kistUrl = (readEnv('KIST_URL') ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const publicUrl = (readEnv('KIST_PUBLIC_URL') ?? kistUrl).replace(/\/+$/, '');
+  const space = readEnv('KIST_SPACE') ?? 'forth-community-pantry';
+  const deliveryKey = readEnv('KIST_DELIVERY_KEY');
+  const previewKey = readEnv('KIST_PREVIEW_KEY');
 
   let previewWarning: string | null = null;
   let configError: string | null = null;
-  let client: CairnClient | null = null;
+  let client: KistClient | null = null;
 
   if (previewRequested) {
     responseHeaders?.set('Cache-Control', 'no-store');
     if (previewKey) {
-      client = createCairnClient({
-        baseUrl: cairnUrl,
+      client = createKistClient({
+        baseUrl: kistUrl,
         space,
         apiKey: previewKey,
         preview: true,
@@ -63,10 +63,10 @@ export function getRequestContext(
       });
     } else {
       previewWarning =
-        'Preview mode was requested (?preview=1), but CAIRN_PREVIEW_KEY is not configured.';
+        'Preview mode was requested (?preview=1), but KIST_PREVIEW_KEY is not configured.';
       if (deliveryKey) {
-        client = createCairnClient({
-          baseUrl: cairnUrl,
+        client = createKistClient({
+          baseUrl: kistUrl,
           space,
           apiKey: deliveryKey,
           preview: false,
@@ -77,8 +77,8 @@ export function getRequestContext(
   } else {
     responseHeaders?.set('Cache-Control', 'public, max-age=30, stale-while-revalidate=120');
     if (deliveryKey) {
-      client = createCairnClient({
-        baseUrl: cairnUrl,
+      client = createKistClient({
+        baseUrl: kistUrl,
         space,
         apiKey: deliveryKey,
         preview: false,
@@ -89,7 +89,7 @@ export function getRequestContext(
 
   if (!client) {
     configError =
-      'Cairn CMS is not connected yet (CAIRN_DELIVERY_KEY is not set). Seed the database with pnpm db:seed and configure .env to load live charity content.';
+      'Kist CMS is not connected yet (KIST_DELIVERY_KEY is not set). Seed the database with pnpm db:seed and configure .env to load live charity content.';
   }
 
   return {
@@ -98,7 +98,7 @@ export function getRequestContext(
     preview: previewRequested,
     previewWarning,
     configError,
-    cairnUrl,
+    kistUrl,
     publicUrl,
     space,
     url,
@@ -118,23 +118,23 @@ export async function safeQuery<T>(
     const data = await fn();
     return { data, error: null };
   } catch (err) {
-    if (err instanceof CairnApiError) {
+    if (err instanceof KistApiError) {
       if (err.status === 404) {
         return { data: fallback, error: null };
       }
       return {
         data: fallback,
-        error: `Cairn API error (${err.status} ${err.code}): ${err.message}`,
+        error: `Kist API error (${err.status} ${err.code}): ${err.message}`,
       };
     }
     return {
       data: fallback,
-      error: `Unable to reach Cairn CMS API: ${err instanceof Error ? err.message : String(err)}`,
+      error: `Unable to reach Kist CMS API: ${err instanceof Error ? err.message : String(err)}`,
     };
   }
 }
 
-export function isHydratedAsset(value: unknown): value is CairnAsset {
+export function isHydratedAsset(value: unknown): value is KistAsset {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -145,8 +145,8 @@ export function isHydratedAsset(value: unknown): value is CairnAsset {
 }
 
 export function isHydratedEntry<T>(
-  value: CairnEntry<T> | { _type: 'entry'; id: string } | null | undefined,
-): value is CairnEntry<T> {
+  value: KistEntry<T> | { _type: 'entry'; id: string } | null | undefined,
+): value is KistEntry<T> {
   return (
     typeof value === 'object' &&
     value !== null &&
@@ -156,7 +156,7 @@ export function isHydratedEntry<T>(
 }
 
 export function resolveImageUrl(
-  asset: CairnAsset,
+  asset: KistAsset,
   ctx: Pick<RequestContext, 'publicUrl'>,
   transforms?: ImageTransformOptions,
 ): string {
@@ -168,7 +168,7 @@ export function resolveImageUrl(
  * Mandatory for non-raster assets such as application/pdf documents.
  */
 export function resolveFileUrl(
-  asset: CairnAsset,
+  asset: KistAsset,
   ctx: Pick<RequestContext, 'publicUrl'>,
 ): string {
   return getImageUrl(asset, undefined, ctx.publicUrl);

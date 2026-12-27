@@ -1,6 +1,6 @@
 import { and, desc, eq, ilike, inArray, ne, or, sql } from 'drizzle-orm';
-import type { EntryStatus } from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+import type { EntryStatus } from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   assets,
   auditLogs,
@@ -136,7 +136,7 @@ export interface ListEntriesQuery {
 }
 
 export async function listEntries(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   query: ListEntriesQuery,
 ): Promise<{
@@ -208,7 +208,7 @@ export async function listEntries(
 }
 
 export async function getEntryById(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
 ): Promise<AdminEntryDTO> {
@@ -235,7 +235,7 @@ export async function getEntryById(
 }
 
 export async function createEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   input: {
     contentTypeId?: string;
@@ -404,7 +404,7 @@ export async function createEntry(
 }
 
 export async function updateEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   input: {
@@ -551,7 +551,7 @@ export async function updateEntry(
 }
 
 export async function publishEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   actorUserId: string,
@@ -705,7 +705,7 @@ export async function publishEntry(
 }
 
 export async function unpublishEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   actorUserId: string,
@@ -851,7 +851,7 @@ export async function unpublishEntry(
 }
 
 export async function archiveEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   actorUserId: string,
@@ -945,7 +945,7 @@ export async function archiveEntry(
 }
 
 export async function scheduleEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   input: {
@@ -1045,7 +1045,7 @@ export async function scheduleEntry(
 }
 
 export async function listEntryRevisions(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
 ): Promise<EntryRevisionDTO[]> {
@@ -1077,7 +1077,7 @@ export async function listEntryRevisions(
 }
 
 export async function rollbackEntryRevision(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   targetVersion: number,
@@ -1276,7 +1276,7 @@ export async function rollbackEntryRevision(
 }
 
 export async function deleteEntry(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   entryId: string,
   actorUserId: string,
@@ -1335,7 +1335,7 @@ export async function deleteEntry(
 }
 
 export async function getAccessibilityAudit(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
 ): Promise<AccessibilityAuditDTO> {
   const imageAssets = await db

@@ -60,13 +60,13 @@ describe('BE-16: Dual-Mode Scheduled Publishing & Unpublishing', () => {
           method: 'POST',
           csrf: false,
           headers: {
-            'X-Cairn-Cron-Secret': 'wrong-secret-much-longer-than-expected-0123456789abcdef',
+            'X-Kist-Cron-Secret': 'wrong-secret-much-longer-than-expected-0123456789abcdef',
           },
         })
       ).status,
     ).toBe(401);
 
-    // Valid Bearer and X-Cairn-Cron-Secret both succeed
+    // Valid Bearer and X-Kist-Cron-Secret both succeed
     const okBearer = await ctx.client.json(
       '/api/internal/cron/publish-scheduled',
       {
@@ -83,7 +83,7 @@ describe('BE-16: Dual-Mode Scheduled Publishing & Unpublishing', () => {
       {
         method: 'POST',
         csrf: false,
-        headers: { 'X-Cairn-Cron-Secret': ctx.env.CRON_SECRET },
+        headers: { 'X-Kist-Cron-Secret': ctx.env.CRON_SECRET },
       },
     );
     expect(okHeader.status).toBe(200);

@@ -2,7 +2,7 @@
  * Tier 1 — Category-Partition Functional Feature Coverage:
  * Area H: HMAC-SHA256 Webhooks, Event Filtering, Test Ping & Delivery Logs
  *
- * Runs against `CAIRN_WEBHOOK_TEST_URL` (or `CAIRN_BASE_URL` when `CAIRN_WEBHOOK_ALLOW_LOCAL=true`)
+ * Runs against `KIST_WEBHOOK_TEST_URL` (or `KIST_BASE_URL` when `KIST_WEBHOOK_ALLOW_LOCAL=true`)
  * configured with `WEBHOOK_ALLOW_PRIVATE_URLS=true` and an ephemeral local `127.0.0.1:0` HTTP receiver.
  *
  * Tests: T1-WEBHOOK-01 .. T1-WEBHOOK-06 (6 tests)
@@ -25,13 +25,13 @@ import {
 } from '../helpers/bootstrap.mjs';
 import {
   startWebhookReceiver,
-  verifyCairnSignature,
+  verifyKistSignature,
 } from '../helpers/webhook-receiver.mjs';
 import { uniqueApiId, uniqueSlug } from '../helpers/fixtures.mjs';
 
 const cfg = getConfig();
 const targetUrl = cfg.webhookTestUrl || (cfg.webhookAllowLocal ? cfg.baseUrl : '');
-const SKIP_REASON = 'Requires CAIRN_WEBHOOK_TEST_URL or CAIRN_WEBHOOK_ALLOW_LOCAL=true';
+const SKIP_REASON = 'Requires KIST_WEBHOOK_TEST_URL or KIST_WEBHOOK_ALLOW_LOCAL=true';
 
 describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
   const cleanup = createCleanupRegistry();
@@ -177,7 +177,7 @@ describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
       return;
     }
 
-    const secret = 'whsec_e2e_cairn_secret_9876543210';
+    const secret = 'whsec_e2e_kist_secret_9876543210';
     receiver.clear();
     receiver.setBehavior({ statusCode: 200, responseBody: '{"ok":true}', redirectTo: null });
 
@@ -203,11 +203,11 @@ describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
     );
 
     assert.equal(delivery.event, 'entry.published');
-    assert.ok(delivery.deliveryId.length > 0, 'Expected non-empty X-Cairn-Delivery header');
-    assert.ok(delivery.timestamp.length > 0, 'Expected non-empty X-Cairn-Timestamp header');
+    assert.ok(delivery.deliveryId.length > 0, 'Expected non-empty X-Kist-Delivery header');
+    assert.ok(delivery.timestamp.length > 0, 'Expected non-empty X-Kist-Timestamp header');
 
     // Verify via shared helper AND independent inline HMAC-SHA256 computation
-    const verified = verifyCairnSignature(delivery.rawBody, delivery.headers, secret, {
+    const verified = verifyKistSignature(delivery.rawBody, delivery.headers, secret, {
       maxSkewSeconds: 120,
       throwOnFail: true,
     });
@@ -218,7 +218,7 @@ describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
       createHmac('sha256', secret)
         .update(`${delivery.timestamp}.${delivery.rawBody}`)
         .digest('hex');
-    assert.equal(delivery.signature, expectedSig, 'Exact X-Cairn-Signature-256 mismatch');
+    assert.equal(delivery.signature, expectedSig, 'Exact X-Kist-Signature-256 mismatch');
 
     assert.ok(delivery.jsonBody && typeof delivery.jsonBody === 'object', 'Expected JSON webhook body');
     assert.ok(
@@ -277,7 +277,7 @@ describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
       8000
     );
 
-    verifyCairnSignature(unpubDelivery.rawBody, unpubDelivery.headers, secret, {
+    verifyKistSignature(unpubDelivery.rawBody, unpubDelivery.headers, secret, {
       maxSkewSeconds: 120,
       throwOnFail: true,
     });
@@ -308,16 +308,16 @@ describe('Tier 1 — HMAC-SHA256 Webhooks & Delivery Logs', () => {
     assertStatus(pingRes, 200, 'POST webhook /test');
 
     const delivery = await receiver.waitForDelivery((d) => d.path === pingPath, 8000);
-    verifyCairnSignature(delivery.rawBody, delivery.headers, secret, {
+    verifyKistSignature(delivery.rawBody, delivery.headers, secret, {
       maxSkewSeconds: 120,
       throwOnFail: true,
     });
-    assert.ok(delivery.event.length > 0, 'Test ping must set X-Cairn-Event');
-    assert.ok(delivery.deliveryId.length > 0, 'Test ping must set X-Cairn-Delivery');
-    assert.ok(delivery.timestamp.length > 0, 'Test ping must set X-Cairn-Timestamp');
+    assert.ok(delivery.event.length > 0, 'Test ping must set X-Kist-Event');
+    assert.ok(delivery.deliveryId.length > 0, 'Test ping must set X-Kist-Delivery');
+    assert.ok(delivery.timestamp.length > 0, 'Test ping must set X-Kist-Timestamp');
   });
 
-  test('T1-WEBHOOK-05: GET .../webhooks/:id/deliveries persists successful delivery log matching X-Cairn-Delivery', async (t) => {
+  test('T1-WEBHOOK-05: GET .../webhooks/:id/deliveries persists successful delivery log matching X-Kist-Delivery', async (t) => {
     if (!targetUrl) {
       t.skip(SKIP_REASON);
       return;

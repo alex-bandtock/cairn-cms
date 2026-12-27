@@ -8,8 +8,8 @@ import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
 import type { Pool } from 'pg';
 import { ZodError } from 'zod';
-import { createErrorEnvelope } from '@cairn-cms/shared';
-import type { CairnDb } from './db/index.js';
+import { createErrorEnvelope } from '@kist-cms/shared';
+import type { KistDb } from './db/index.js';
 import type { Env } from './config/env.js';
 import type { AppEnv } from './types.js';
 import { AppError } from './errors.js';
@@ -54,7 +54,7 @@ import type { DnsLookupFn } from './webhooks/ssrf.js';
 export const APP_VERSION = '0.1.0';
 
 export interface AppDependencies {
-  db: CairnDb;
+  db: KistDb;
   pool: Pool;
   env: Env;
   storage: StorageAdapter;
@@ -180,7 +180,7 @@ export function createApp(deps: AppDependencies) {
       );
     }
 
-    console.error('[cairn:api] Unhandled error:', err);
+    console.error('[kist:api] Unhandled error:', err);
     return c.json(
       createErrorEnvelope('INTERNAL_ERROR', 'Internal server error'),
       500,
@@ -194,14 +194,14 @@ export function createApp(deps: AppDependencies) {
     allowHeaders: [
       'Authorization',
       'Content-Type',
-      'X-Cairn-Preview',
+      'X-Kist-Preview',
       'If-None-Match',
     ],
     exposeHeaders: [
       'ETag',
       'Retry-After',
-      'X-Cairn-Quota-Limit',
-      'X-Cairn-Quota-Remaining',
+      'X-Kist-Quota-Limit',
+      'X-Kist-Quota-Remaining',
     ],
   });
   app.use('/api/v1/*', publicCors);
@@ -505,8 +505,8 @@ export function createApp(deps: AppDependencies) {
   } else {
     app.get('/', (c) => {
       return c.json({
-        name: 'Cairn CMS API',
-        mode: env.CAIRN_MODE,
+        name: 'Kist CMS API',
+        mode: env.KIST_MODE,
         version,
         health: '/healthz',
       });

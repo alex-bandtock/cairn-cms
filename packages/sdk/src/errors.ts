@@ -1,19 +1,19 @@
-export interface CairnApiErrorOptions {
+export interface KistApiErrorOptions {
   status: number;
   code: string;
   details?: unknown;
   retryAfter?: number;
 }
 
-export class CairnApiError extends Error {
+export class KistApiError extends Error {
   readonly status: number;
   readonly code: string;
   readonly details?: unknown;
   readonly retryAfter?: number;
 
-  constructor(message: string, options: CairnApiErrorOptions) {
+  constructor(message: string, options: KistApiErrorOptions) {
     super(message);
-    this.name = 'CairnApiError';
+    this.name = 'KistApiError';
     this.status = options.status;
     this.code = options.code;
     this.details = options.details;

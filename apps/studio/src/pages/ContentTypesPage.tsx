@@ -201,7 +201,7 @@ export function ContentTypesPage() {
   return (
     <AppShell
       title="Content Types"
-      pageTitle="Content Types | Cairn Studio"
+      pageTitle="Content Types | Kist Studio"
       subtitle="Define structured models for your charity content or install ready-made UK Charity Blueprints."
       actions={
         <>

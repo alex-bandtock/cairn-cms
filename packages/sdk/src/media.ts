@@ -1,4 +1,4 @@
-import type { CairnAsset, ImageFit, ImageFormat, ImageTransformOptions } from './types.js';
+import type { KistAsset, ImageFit, ImageFormat, ImageTransformOptions } from './types.js';
 
 const ALLOWED_FITS = new Set<ImageFit>(['cover', 'contain', 'inside', 'outside']);
 const ALLOWED_FORMATS = new Set<ImageFormat>(['webp', 'avif', 'jpeg', 'png']);
@@ -20,7 +20,7 @@ function toPositiveInteger(value: unknown): number | null {
  * appended (safe for PDFs and non-raster assets).
  */
 export function getImageUrl(
-  assetOrUrl: CairnAsset | string,
+  assetOrUrl: KistAsset | string,
   transforms?: ImageTransformOptions,
   baseUrl?: string,
 ): string {

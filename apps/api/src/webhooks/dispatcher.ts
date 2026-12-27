@@ -3,8 +3,8 @@ import http from 'node:http';
 import https from 'node:https';
 import net from 'node:net';
 import { and, eq } from 'drizzle-orm';
-import type { WebhookEvent } from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+import type { WebhookEvent } from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { webhookDeliveries, webhooks, type SpaceRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import {
@@ -286,7 +286,7 @@ export interface WebhookService {
 }
 
 export function createWebhookService(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   dnsLookup?: DnsLookupFn;
   timeoutMs?: number;
@@ -339,11 +339,11 @@ export function createWebhookService(deps: {
         headers: {
           'Content-Type': 'application/json; charset=utf-8',
           'Content-Length': String(Buffer.byteLength(rawBody, 'utf8')),
-          'User-Agent': 'Cairn-CMS-Webhooks/0.1',
-          'X-Cairn-Event': event,
-          'X-Cairn-Delivery': deliveryId,
-          'X-Cairn-Timestamp': String(timestampSeconds),
-          'X-Cairn-Signature-256': signature,
+          'User-Agent': 'Kist-CMS-Webhooks/0.1',
+          'X-Kist-Event': event,
+          'X-Kist-Delivery': deliveryId,
+          'X-Kist-Timestamp': String(timestampSeconds),
+          'X-Kist-Signature-256': signature,
         },
         allowPrivateUrls: env.WEBHOOK_ALLOW_PRIVATE_URLS,
         dnsLookup,
@@ -404,7 +404,7 @@ export function createWebhookService(deps: {
         webhook,
         event: 'webhook.test',
         data: {
-          message: 'Cairn CMS webhook test delivery',
+          message: 'Kist CMS webhook test delivery',
           webhookId: webhook.id,
           webhookName: webhook.name,
         },
@@ -439,7 +439,7 @@ export function createWebhookService(deps: {
             ),
           );
         } catch (err) {
-          console.error('[cairn:webhooks] Dispatch error:', err);
+          console.error('[kist:webhooks] Dispatch error:', err);
         }
       })();
 

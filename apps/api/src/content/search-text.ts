@@ -3,7 +3,7 @@ import {
   type FieldDefinition,
   type RichTextDocument,
   type RichTextNode,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { isPlainObject, type ContentTypeRow } from './types.js';
 
 const MAX_RICH_TEXT_DEPTH = 30;

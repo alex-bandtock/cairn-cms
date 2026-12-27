@@ -1,7 +1,7 @@
-name: cairn
+name: kist
 
-# Production single-container Cairn CMS + PostgreSQL 16 + Caddy (automatic HTTPS).
-# Defaults to CAIRN_MODE=single-tenant for simple, low-cost charity self-hosting.
+# Production single-container Kist CMS + PostgreSQL 16 + Caddy (automatic HTTPS).
+# Defaults to KIST_MODE=single-tenant for simple, low-cost charity self-hosting.
 #
 # Quick start:
 #   1. Copy .env.example or run deploy/scripts/deploy-vps.sh to generate deploy/docker/.env
@@ -10,22 +10,22 @@ name: cairn
 #
 # Note: POSTGRES_PASSWORD, SESSION_SECRET, and CRON_SECRET use `:-` so
 # `docker compose config --quiet` succeeds without a `.env` file in CI, while
-# postgres:16-alpine and Cairn (NODE_ENV=production) fail closed at runtime if unset.
+# postgres:16-alpine and Kist (NODE_ENV=production) fail closed at runtime if unset.
 
 services:
   db:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-cairn}
+      POSTGRES_USER: ${POSTGRES_USER:-kist}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-}
-      POSTGRES_DB: ${POSTGRES_DB:-cairn}
+      POSTGRES_DB: ${POSTGRES_DB:-kist}
     volumes:
       - pgdata:/var/lib/postgresql/data
     networks:
-      - cairn_internal
+      - kist_internal
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cairn} -d ${POSTGRES_DB:-cairn}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kist} -d ${POSTGRES_DB:-kist}"]
       interval: 5s
       timeout: 3s
       retries: 15
@@ -36,8 +36,8 @@ services:
         max-size: "10m"
         max-file: "3"
 
-  cairn:
-    image: ${CAIRN_IMAGE:-cairn-cms:local}
+  kist:
+    image: ${KIST_IMAGE:-kist-cms:local}
     build:
       context: ../..
       dockerfile: Dockerfile
@@ -49,9 +49,9 @@ services:
       NODE_ENV: production
       HOST: 0.0.0.0
       PORT: 3000
-      CAIRN_MODE: ${CAIRN_MODE:-single-tenant}
-      APP_URL: ${CAIRN_SCHEME:-https}://${CAIRN_DOMAIN:-localhost}
-      DATABASE_URL: postgresql://${POSTGRES_USER:-cairn}:${POSTGRES_PASSWORD:-}@db:5432/${POSTGRES_DB:-cairn}
+      KIST_MODE: ${KIST_MODE:-single-tenant}
+      APP_URL: ${KIST_SCHEME:-https}://${KIST_DOMAIN:-localhost}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-kist}:${POSTGRES_PASSWORD:-}@db:5432/${POSTGRES_DB:-kist}
       SESSION_SECRET: ${SESSION_SECRET:-}
       CRON_SECRET: ${CRON_SECRET:-}
       STORAGE_DRIVER: ${STORAGE_DRIVER:-local}
@@ -70,7 +70,7 @@ services:
       WEBHOOK_ALLOW_PRIVATE_URLS: "false"
       TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-1}
       EMAIL_DRIVER: ${EMAIL_DRIVER:-console}
-      EMAIL_FROM: ${EMAIL_FROM:-Cairn CMS <noreply@cairn.local>}
+      EMAIL_FROM: ${EMAIL_FROM:-Kist CMS <noreply@kist.local>}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       SMTP_URL: ${SMTP_URL:-}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
@@ -83,7 +83,7 @@ services:
     volumes:
       - uploads:/app/uploads
     networks:
-      - cairn_internal
+      - kist_internal
     healthcheck:
       test:
         [
@@ -106,21 +106,21 @@ services:
     image: caddy:2-alpine
     restart: unless-stopped
     depends_on:
-      cairn:
+      kist:
         condition: service_healthy
     ports:
       - "80:80"
       - "443:443"
       - "443:443/udp"
     environment:
-      CAIRN_DOMAIN: ${CAIRN_DOMAIN:-localhost}
+      KIST_DOMAIN: ${KIST_DOMAIN:-localhost}
       ACME_EMAIL: ${ACME_EMAIL:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
       - caddy_config:/config
     networks:
-      - cairn_internal
+      - kist_internal
     logging:
       driver: json-file
       options:
@@ -128,7 +128,7 @@ services:
         max-file: "3"
 
 networks:
-  cairn_internal:
+  kist_internal:
     driver: bridge
 
 volumes:

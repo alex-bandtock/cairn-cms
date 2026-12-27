@@ -19,13 +19,13 @@ async function main() {
 
   if (env.AUTO_MIGRATE) {
     await runMigrations(pool);
-    console.log('[cairn:api] Database migrations verified');
+    console.log('[kist:api] Database migrations verified');
   }
 
   const { defaultSpace } = await ensureBootstrap(db, env);
   if (defaultSpace) {
     console.log(
-      `[cairn:api] Single-tenant space ready: ${defaultSpace.name} (${defaultSpace.slug})`,
+      `[kist:api] Single-tenant space ready: ${defaultSpace.name} (${defaultSpace.slug})`,
     );
   }
 
@@ -51,7 +51,7 @@ async function main() {
     },
     (info) => {
       console.log(
-        `[cairn:api] Listening on http://${info.address}:${info.port} (mode=${env.CAIRN_MODE}, storage=${storage.driver})`,
+        `[kist:api] Listening on http://${info.address}:${info.port} (mode=${env.KIST_MODE}, storage=${storage.driver})`,
       );
     },
   );
@@ -69,7 +69,7 @@ async function main() {
         }),
     });
     console.log(
-      `[cairn:api] Internal scheduler ticker enabled (interval=${env.SCHEDULER_INTERVAL_MS}ms)`,
+      `[kist:api] Internal scheduler ticker enabled (interval=${env.SCHEDULER_INTERVAL_MS}ms)`,
     );
   }
 
@@ -77,10 +77,10 @@ async function main() {
   const shutdown = (signal: string) => {
     if (shuttingDown) return;
     shuttingDown = true;
-    console.log(`[cairn:api] Received ${signal}, shutting down gracefully...`);
+    console.log(`[kist:api] Received ${signal}, shutting down gracefully...`);
 
     const forceExit = setTimeout(() => {
-      console.error('[cairn:api] Forced exit after 8s graceful shutdown timeout');
+      console.error('[kist:api] Forced exit after 8s graceful shutdown timeout');
       process.exit(1);
     }, 8_000);
     forceExit.unref();
@@ -91,10 +91,10 @@ async function main() {
         await webhookService.waitForPending();
         await close();
         clearTimeout(forceExit);
-        console.log('[cairn:api] Clean shutdown complete');
+        console.log('[kist:api] Clean shutdown complete');
         process.exit(0);
       } catch (err) {
-        console.error('[cairn:api] Error closing DB pool:', err);
+        console.error('[kist:api] Error closing DB pool:', err);
         process.exit(1);
       }
     });
@@ -111,6 +111,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error('[cairn:api] Fatal startup error:', err);
+  console.error('[kist:api] Fatal startup error:', err);
   process.exit(1);
 });

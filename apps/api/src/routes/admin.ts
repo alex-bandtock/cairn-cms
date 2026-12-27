@@ -6,8 +6,8 @@ import {
   contentTypeInputSchema,
   contentTypeUpdateSchema,
   type EntryStatus,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import type { AppEnv } from '../types.js';
 import { requireCapability } from '../auth/rbac.js';
 import { AppError, parseJsonBody } from '../errors.js';
@@ -150,7 +150,7 @@ async function parseOptionalJsonBody<TSchema extends z.ZodTypeAny>(
 }
 
 export function createContentAdminRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   events?: ContentEventEmitter;
 }) {
   const { db, events } = deps;

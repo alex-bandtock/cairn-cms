@@ -5,9 +5,9 @@ import { and, eq, isNull } from 'drizzle-orm';
 import {
   BLUEPRINT_INSTALL_ORDER,
   type RichTextDocument,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { parseEnv, type Env } from '../config/env.js';
-import { createDb, type CairnDb } from './index.js';
+import { createDb, type KistDb } from './index.js';
 import { runMigrations } from './migrate.js';
 import {
   apiKeys,
@@ -377,7 +377,7 @@ export interface SeedResult {
 }
 
 export async function seedForthCommunityPantry(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   storage: StorageAdapter;
   logger?: (msg: string) => void;
@@ -453,7 +453,7 @@ export async function seedForthCommunityPantry(deps: {
         email: adminEmail,
         name: adminName,
         passwordHash,
-        isSuperAdmin: env.CAIRN_MODE === 'multi-tenant',
+        isSuperAdmin: env.KIST_MODE === 'multi-tenant',
         emailVerifiedAt: new Date(),
       })
       .returning({ id: users.id });
@@ -1273,13 +1273,13 @@ export async function seedForthCommunityPantry(deps: {
   ]);
 
   log(
-    `[cairn:seed] Ready: ${space.name} (${space.slug}, ${space.charityNumber}) — ${finalCtRows.length} content types, ${finalAssetRows.length} assets, ${finalEntryRows.length} entries`,
+    `[kist:seed] Ready: ${space.name} (${space.slug}, ${space.charityNumber}) — ${finalCtRows.length} content types, ${finalAssetRows.length} assets, ${finalEntryRows.length} entries`,
   );
   if (deliveryApiKey) {
-    log(`[cairn:seed] Created Demo Delivery Key: ${deliveryApiKey}`);
+    log(`[kist:seed] Created Demo Delivery Key: ${deliveryApiKey}`);
   }
   if (previewApiKey) {
-    log(`[cairn:seed] Created Demo Preview Key: ${previewApiKey}`);
+    log(`[kist:seed] Created Demo Preview Key: ${previewApiKey}`);
   }
 
   return {
@@ -1308,11 +1308,11 @@ if (isDirectEntry) {
     .then(() => seedForthCommunityPantry({ db, env, storage }))
     .then((res) => {
       console.log(
-        `[cairn:seed] Complete (admin=${res.adminEmail}, space=${res.space.slug})`,
+        `[kist:seed] Complete (admin=${res.adminEmail}, space=${res.space.slug})`,
       );
     })
     .catch((err) => {
-      console.error('[cairn:seed] Seed failed:', err);
+      console.error('[kist:seed] Seed failed:', err);
       process.exitCode = 1;
     })
     .finally(async () => {

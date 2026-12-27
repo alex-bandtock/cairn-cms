@@ -5,7 +5,7 @@ interface IconProps {
   className?: string;
 }
 
-export function CairnEmblem({ size = 28 }: { size?: number }) {
+export function KistEmblem({ size = 28 }: { size?: number }) {
   return (
     <svg width={size} height={size} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
       <rect x="3" y="21.5" width="26" height="6.5" rx="3.25" fill="var(--color-moss)" />

@@ -7,8 +7,8 @@ import {
   spaceRoleSchema,
   validateCharityNumber,
   type CharityRegulator,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   auditLogs,
   spaceInvites,
@@ -77,7 +77,7 @@ const createInviteSchema = z.object({
 });
 
 export function createSpaceAdminRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   email: EmailTransport;
 }) {
@@ -452,9 +452,9 @@ export function createSpaceAdminRoutes(deps: {
       await email
         .send({
           to: normalizedEmail,
-          subject: `Invitation to join ${space.name} on Cairn CMS`,
+          subject: `Invitation to join ${space.name} on Kist CMS`,
           url: inviteUrl,
-          text: `${actor.name} invited you to join "${space.name}" as ${row.role} on Cairn CMS.\n\nAccept your invitation:\n${inviteUrl}`,
+          text: `${actor.name} invited you to join "${space.name}" as ${row.role} on Kist CMS.\n\nAccept your invitation:\n${inviteUrl}`,
           metadata: {
             kind: 'space_invite',
             spaceId: space.id,
@@ -462,7 +462,7 @@ export function createSpaceAdminRoutes(deps: {
           },
         })
         .catch((err) => {
-          console.error('[cairn:email] Failed sending invite email:', err);
+          console.error('[kist:email] Failed sending invite email:', err);
         });
     }
 

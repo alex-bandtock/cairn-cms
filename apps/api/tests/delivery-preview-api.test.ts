@@ -729,7 +729,7 @@ describe('BE-17 & BE-19: API Keys, Delivery/Preview REST API, Filtering, Localiz
     expect(delLive.status).toBe(200);
     expect(delLive.data.item.sys.slug).toBe('live-slug-v1');
     expect(delLive.data.item.fields.slug).toBe('live-slug-v1');
-    expect(delLive.res.headers.get('vary')).toBe('Authorization, X-Cairn-Preview');
+    expect(delLive.res.headers.get('vary')).toBe('Authorization, X-Kist-Preview');
 
     const delDraftSlug = await ctx.client.json(
       `/api/v1/spaces/${spaceSlug}/by-slug/probe_item/draft-slug-v2`,
@@ -753,7 +753,7 @@ describe('BE-17 & BE-19: API Keys, Delivery/Preview REST API, Filtering, Localiz
     expect(prevDraftSlug.status).toBe(200);
     expect(prevDraftSlug.data.item.sys.slug).toBe('draft-slug-v2');
     expect(prevDraftSlug.data.item.fields.slug).toBe('draft-slug-v2');
-    expect(prevDraftSlug.res.headers.get('vary')).toBe('Authorization, X-Cairn-Preview');
+    expect(prevDraftSlug.res.headers.get('vary')).toBe('Authorization, X-Kist-Preview');
 
     // 2. Calendar-invalid datetime filter values MUST return 400 (not roll over to 2026-03-03!)
     for (const badDate of ['2026-02-31', '2026-04-31', '2026-02-29', '1', '2026-03-03T25:00:00Z']) {

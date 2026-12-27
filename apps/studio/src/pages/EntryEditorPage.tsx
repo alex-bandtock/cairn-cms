@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { slugifyEntrySlug, type RichTextDocument } from '@cairn-cms/shared';
+import { slugifyEntrySlug, type RichTextDocument } from '@kist-cms/shared';
 import { AltTextAuditBanner } from '../components/AltTextAuditBanner';
 import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
@@ -830,7 +830,7 @@ export function EntryEditorPage() {
 
   if (isNew && !canWrite) {
     return (
-      <AppShell title="New Entry" pageTitle="New Entry | Cairn Studio">
+      <AppShell title="New Entry" pageTitle="New Entry | Kist Studio">
         <div className="banner banner-warning" role="alert">
           <div className="banner-content stack-sm">
             <span>Your role does not permit creating new entries.</span>
@@ -868,7 +868,7 @@ export function EntryEditorPage() {
   return (
     <AppShell
       title={headingTitle}
-      pageTitle={`${headingTitle} | Cairn Studio`}
+      pageTitle={`${headingTitle} | Kist Studio`}
       subtitle={contentType ? `${contentType.name} (${contentType.apiId})` : undefined}
       actions={
         <Link to={`/entries/${encodeURIComponent(typeSlug)}`} className="btn btn-secondary btn-sm">

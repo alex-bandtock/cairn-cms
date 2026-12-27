@@ -1,22 +1,22 @@
 services:
   db:
     image: postgres:16-alpine
-    container_name: cairn-dev-db
+    container_name: kist-dev-db
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-cairn}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-cairn}
-      POSTGRES_DB: ${POSTGRES_DB:-cairn}
+      POSTGRES_USER: ${POSTGRES_USER:-kist}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-kist}
+      POSTGRES_DB: ${POSTGRES_DB:-kist}
     ports:
       - "127.0.0.1:5432:5432"
     volumes:
-      - cairn_dev_pgdata:/var/lib/postgresql/data
+      - kist_dev_pgdata:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-cairn} -d ${POSTGRES_DB:-cairn}"]
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kist} -d ${POSTGRES_DB:-kist}"]
       interval: 2s
       timeout: 3s
       retries: 20
       start_period: 5s
 
 volumes:
-  cairn_dev_pgdata:
+  kist_dev_pgdata:

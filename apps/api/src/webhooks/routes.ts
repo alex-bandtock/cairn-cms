@@ -1,8 +1,8 @@
 import { Hono } from 'hono';
 import { and, desc, eq, sql } from 'drizzle-orm';
 import { z } from 'zod';
-import { webhookEventSchema } from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+import { webhookEventSchema } from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { auditLogs, webhookDeliveries, webhooks } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
@@ -103,7 +103,7 @@ function assertValidWebhookUrl(rawUrl: string, env: Env): void {
 }
 
 export function createWebhookAdminRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   webhookService: WebhookService;
 }) {

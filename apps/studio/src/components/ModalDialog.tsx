@@ -130,7 +130,7 @@ export function ModalDialog({
   return (
     <dialog
       ref={dialogRef}
-      className="cairn-dialog"
+      className="kist-dialog"
       aria-labelledby={titleId}
       aria-describedby={description ? descId : undefined}
       style={{ '--dialog-width': SIZE_MAP[size] } as React.CSSProperties}

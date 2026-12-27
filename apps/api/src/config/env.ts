@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { spaceSlugSchema } from '@cairn-cms/shared';
+import { spaceSlugSchema } from '@kist-cms/shared';
 
 export function boolEnv(defaultValue: boolean) {
   return z
@@ -24,17 +24,17 @@ function optionalNonEmptyString() {
 }
 
 const DEV_DEFAULT_SESSION_SECRET =
-  'cairn-dev-session-secret-change-in-production-32chars';
+  'kist-dev-session-secret-change-in-production-32chars';
 const DEV_DEFAULT_CRON_SECRET =
-  'cairn-dev-cron-secret-change-in-production-32chars';
-const DEV_DEFAULT_DATABASE_URL = 'postgresql://cairn:cairn@127.0.0.1:5432/cairn';
+  'kist-dev-cron-secret-change-in-production-32chars';
+const DEV_DEFAULT_DATABASE_URL = 'postgresql://kist:kist@127.0.0.1:5432/kist';
 
 const rawEnvSchema = z.object({
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
   HOST: z.string().min(1).default('0.0.0.0'),
   NODE_ENV: z.enum(['development', 'production', 'test']).default('development'),
   DATABASE_URL: optionalNonEmptyString(),
-  CAIRN_MODE: z.enum(['single-tenant', 'multi-tenant']).default('single-tenant'),
+  KIST_MODE: z.enum(['single-tenant', 'multi-tenant']).default('single-tenant'),
   APP_URL: z
     .string()
     .url()
@@ -67,7 +67,7 @@ const rawEnvSchema = z.object({
     .enum(['console', 'resend', 'smtp', 'disabled'])
     .default('console'),
   RESEND_API_KEY: optionalNonEmptyString(),
-  EMAIL_FROM: z.string().min(1).default('Cairn CMS <noreply@cairn.local>'),
+  EMAIL_FROM: z.string().min(1).default('Kist CMS <noreply@kist.local>'),
   SMTP_URL: optionalNonEmptyString(),
   GOOGLE_CLIENT_ID: optionalNonEmptyString(),
   GOOGLE_CLIENT_SECRET: optionalNonEmptyString(),
@@ -94,7 +94,7 @@ export interface Env {
   HOST: string;
   NODE_ENV: 'development' | 'production' | 'test';
   DATABASE_URL: string;
-  CAIRN_MODE: 'single-tenant' | 'multi-tenant';
+  KIST_MODE: 'single-tenant' | 'multi-tenant';
   APP_URL: string;
   SESSION_SECRET: string;
   CRON_SECRET: string;

@@ -5,8 +5,8 @@ import {
   hasCapability,
   type Capability,
   type EffectiveRole,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { spaceMembers, spaces, type SpaceRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
@@ -24,7 +24,7 @@ const MUTATING_METHODS = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
 
 export function requireMultiTenant(env: Env): MiddlewareHandler<AppEnv> {
   return async (_c, next) => {
-    if (env.CAIRN_MODE !== 'multi-tenant') {
+    if (env.KIST_MODE !== 'multi-tenant') {
       throw new AppError(
         403,
         'MULTI_TENANT_DISABLED',
@@ -35,7 +35,7 @@ export function requireMultiTenant(env: Env): MiddlewareHandler<AppEnv> {
   };
 }
 
-export function requireAuth(db: CairnDb, env: Env): MiddlewareHandler<AppEnv> {
+export function requireAuth(db: KistDb, env: Env): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const rawToken = getSessionCookie(c);
     const validated = await validateSession(db, rawToken);
@@ -68,7 +68,7 @@ export function requireSuperAdmin(): MiddlewareHandler<AppEnv> {
 }
 
 export async function findSpaceByIdentifier(
-  db: CairnDb,
+  db: KistDb,
   identifier: string,
 ): Promise<SpaceRow | null> {
   if (UUID_REGEX.test(identifier)) {
@@ -92,7 +92,7 @@ export async function findSpaceByIdentifier(
   return null;
 }
 
-export function resolveSpace(db: CairnDb): MiddlewareHandler<AppEnv> {
+export function resolveSpace(db: KistDb): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const user = c.get('user');
     if (!user) {

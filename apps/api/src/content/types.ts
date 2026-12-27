@@ -3,8 +3,8 @@ import type {
   EntryStatus,
   FieldDefinition,
   WebhookEvent,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import type {
   contentTypes,
   entries,
@@ -18,8 +18,8 @@ export type EntryRow = typeof entries.$inferSelect;
 export type EntryRevisionRow = typeof entryRevisions.$inferSelect;
 
 export type DbOrTx =
-  | CairnDb
-  | Parameters<Parameters<CairnDb['transaction']>[0]>[0];
+  | KistDb
+  | Parameters<Parameters<KistDb['transaction']>[0]>[0];
 
 export interface ContentEventEmitter {
   emit(

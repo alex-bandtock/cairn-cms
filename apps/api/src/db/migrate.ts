@@ -7,7 +7,7 @@ import { migrate } from 'drizzle-orm/node-postgres/migrator';
 import { createDb } from './index.js';
 import { parseEnv } from '../config/env.js';
 
-export const CAIRN_MIGRATION_LOCK_ID = 742019381;
+export const KIST_MIGRATION_LOCK_ID = 742019381;
 
 export function resolveMigrationsFolder(): string {
   const currentDir = path.dirname(fileURLToPath(import.meta.url));
@@ -35,14 +35,14 @@ export async function runMigrations(
   const client = await pool.connect();
   try {
     await client.query('SELECT pg_advisory_lock($1)', [
-      CAIRN_MIGRATION_LOCK_ID,
+      KIST_MIGRATION_LOCK_ID,
     ]);
     const lockedDb = drizzle(client);
     await migrate(lockedDb, { migrationsFolder });
   } finally {
     try {
       await client.query('SELECT pg_advisory_unlock($1)', [
-        CAIRN_MIGRATION_LOCK_ID,
+        KIST_MIGRATION_LOCK_ID,
       ]);
     } catch {
       // Best-effort unlock if connection already closed
@@ -61,10 +61,10 @@ if (isDirectEntry) {
   const { pool, close } = createDb(env.DATABASE_URL);
   runMigrations(pool)
     .then(() => {
-      console.log('[cairn:db] Migrations completed successfully');
+      console.log('[kist:db] Migrations completed successfully');
     })
     .catch((err) => {
-      console.error('[cairn:db] Migration failed:', err);
+      console.error('[kist:db] Migration failed:', err);
       process.exitCode = 1;
     })
     .finally(() => close());

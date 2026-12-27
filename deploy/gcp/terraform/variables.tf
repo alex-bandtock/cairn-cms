@@ -12,7 +12,7 @@ variable "region" {
 variable "service_name" {
   description = "Cloud Run service name and prefix for related GCP resources (3-27 lowercase alphanumeric/hyphen chars)."
   type        = string
-  default     = "cairn-cms"
+  default     = "kist-cms"
 
   validation {
     condition     = can(regex("^[a-z][a-z0-9-]{1,25}[a-z0-9]$", var.service_name))
@@ -20,24 +20,24 @@ variable "service_name" {
   }
 }
 
-variable "cairn_mode" {
-  description = "Cairn tenancy mode: single-tenant (default) or multi-tenant (hosted SaaS)."
+variable "kist_mode" {
+  description = "Kist tenancy mode: single-tenant (default) or multi-tenant (hosted SaaS)."
   type        = string
   default     = "single-tenant"
 
   validation {
-    condition     = contains(["single-tenant", "multi-tenant"], var.cairn_mode)
-    error_message = "cairn_mode must be either 'single-tenant' or 'multi-tenant'."
+    condition     = contains(["single-tenant", "multi-tenant"], var.kist_mode)
+    error_message = "kist_mode must be either 'single-tenant' or 'multi-tenant'."
   }
 }
 
 variable "image" {
-  description = "Container image URI in Artifact Registry (e.g. europe-west2-docker.pkg.dev/<project>/cairn-cms/cairn-cms:latest)."
+  description = "Container image URI in Artifact Registry (e.g. europe-west2-docker.pkg.dev/<project>/kist-cms/kist-cms:latest)."
   type        = string
 }
 
 variable "app_url" {
-  description = "Optional public base URL for Cairn (e.g. Cloud Run service_url or custom domain). Leave empty on first apply, then set to service_url or your custom domain."
+  description = "Optional public base URL for Kist (e.g. Cloud Run service_url or custom domain). Leave empty on first apply, then set to service_url or your custom domain."
   type        = string
   default     = ""
 

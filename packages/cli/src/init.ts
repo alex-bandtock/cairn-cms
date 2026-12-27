@@ -54,11 +54,11 @@ async function writeFileAtomic(targetPath: string, content: string): Promise<voi
 
 function buildEnvExample(url: string, space: string): string {
   return [
-    '# Cairn CMS configuration',
-    `CAIRN_URL=${url}`,
-    `CAIRN_SPACE=${space}`,
-    'CAIRN_DELIVERY_KEY=crn_live_your_delivery_key_here',
-    'CAIRN_PREVIEW_KEY=crn_prev_your_preview_key_here',
+    '# Kist CMS configuration',
+    `KIST_URL=${url}`,
+    `KIST_SPACE=${space}`,
+    'KIST_DELIVERY_KEY=crn_live_your_delivery_key_here',
+    'KIST_PREVIEW_KEY=crn_prev_your_preview_key_here',
     '',
   ].join('\n');
 }
@@ -70,11 +70,11 @@ function buildEnvLocal(
   previewKey?: string,
 ): string {
   return [
-    '# Cairn CMS local secrets (do not commit)',
-    `CAIRN_URL=${url}`,
-    `CAIRN_SPACE=${space}`,
-    `CAIRN_DELIVERY_KEY=${deliveryKey ?? 'crn_live_your_delivery_key_here'}`,
-    `CAIRN_PREVIEW_KEY=${previewKey ?? 'crn_prev_your_preview_key_here'}`,
+    '# Kist CMS local secrets (do not commit)',
+    `KIST_URL=${url}`,
+    `KIST_SPACE=${space}`,
+    `KIST_DELIVERY_KEY=${deliveryKey ?? 'crn_live_your_delivery_key_here'}`,
+    `KIST_PREVIEW_KEY=${previewKey ?? 'crn_prev_your_preview_key_here'}`,
     '',
   ].join('\n');
 }
@@ -84,41 +84,41 @@ function getFrameworkSnippet(framework: InitFramework, space: string): string {
   switch (framework) {
     case 'astro':
       return [
-        "import { createCairnClient } from '@cairn-cms/sdk';",
-        'export const cairn = createCairnClient({',
-        '  baseUrl: process.env.CAIRN_URL ?? import.meta.env.CAIRN_URL,',
-        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
-        '  apiKey: process.env.CAIRN_DELIVERY_KEY ?? import.meta.env.CAIRN_DELIVERY_KEY,',
+        "import { createKistClient } from '@kist-cms/sdk';",
+        'export const kist = createKistClient({',
+        '  baseUrl: process.env.KIST_URL ?? import.meta.env.KIST_URL,',
+        `  space: process.env.KIST_SPACE ?? ${spaceLiteral},`,
+        '  apiKey: process.env.KIST_DELIVERY_KEY ?? import.meta.env.KIST_DELIVERY_KEY,',
         '});',
       ].join('\n');
     case 'next':
       return [
-        "import { createCairnClient } from '@cairn-cms/sdk';",
-        'export const cairn = createCairnClient({',
-        '  baseUrl: process.env.CAIRN_URL!,',
-        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
-        '  apiKey: process.env.CAIRN_DELIVERY_KEY!,',
+        "import { createKistClient } from '@kist-cms/sdk';",
+        'export const kist = createKistClient({',
+        '  baseUrl: process.env.KIST_URL!,',
+        `  space: process.env.KIST_SPACE ?? ${spaceLiteral},`,
+        '  apiKey: process.env.KIST_DELIVERY_KEY!,',
         '});',
       ].join('\n');
     case 'eleventy':
       return [
-        "import { createCairnClient } from '@cairn-cms/sdk';",
-        'const cairn = createCairnClient({',
-        "  baseUrl: process.env.CAIRN_URL ?? 'http://localhost:3000',",
-        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
-        '  apiKey: process.env.CAIRN_DELIVERY_KEY,',
+        "import { createKistClient } from '@kist-cms/sdk';",
+        'const kist = createKistClient({',
+        "  baseUrl: process.env.KIST_URL ?? 'http://localhost:3000',",
+        `  space: process.env.KIST_SPACE ?? ${spaceLiteral},`,
+        '  apiKey: process.env.KIST_DELIVERY_KEY,',
         '});',
-        "export default async () => (await cairn.getEntries('news_story')).items;",
+        "export default async () => (await kist.getEntries('news_story')).items;",
       ].join('\n');
     case 'vanilla':
       return [
-        "import { createCairnClient } from '@cairn-cms/sdk';",
-        'const cairn = createCairnClient({',
-        "  baseUrl: process.env.CAIRN_URL ?? 'http://localhost:3000',",
-        `  space: process.env.CAIRN_SPACE ?? ${spaceLiteral},`,
-        '  apiKey: process.env.CAIRN_DELIVERY_KEY,',
+        "import { createKistClient } from '@kist-cms/sdk';",
+        'const kist = createKistClient({',
+        "  baseUrl: process.env.KIST_URL ?? 'http://localhost:3000',",
+        `  space: process.env.KIST_SPACE ?? ${spaceLiteral},`,
+        '  apiKey: process.env.KIST_DELIVERY_KEY,',
         '});',
-        "const org = await cairn.getSingleton('org_profile');",
+        "const org = await kist.getSingleton('org_profile');",
       ].join('\n');
   }
 }
@@ -203,7 +203,7 @@ export async function runInit(argv: string[], io: InitIo): Promise<number> {
     const prompter = createPrompter(io.stdin, io.stdout);
     try {
       if (!url) {
-        const answer = await prompter.ask(`Cairn CMS URL [${DEFAULT_URL}]: `);
+        const answer = await prompter.ask(`Kist CMS URL [${DEFAULT_URL}]: `);
         url = cleanString(answer) ?? DEFAULT_URL;
       }
       if (!space) {
@@ -268,8 +268,8 @@ export async function runInit(argv: string[], io: InitIo): Promise<number> {
     return 1;
   }
 
-  // 1. cairn.config.json (never stores API keys)
-  const configPath = path.join(targetDir, 'cairn.config.json');
+  // 1. kist.config.json (never stores API keys)
+  const configPath = path.join(targetDir, 'kist.config.json');
   const configExists = await fileExists(configPath);
   const configPayload =
     JSON.stringify(
@@ -286,9 +286,9 @@ export async function runInit(argv: string[], io: InitIo): Promise<number> {
 
   if (!configExists || flags.force) {
     await writeFileAtomic(configPath, configPayload);
-    io.stdout.write(`${configExists ? 'Updated' : 'Created'} cairn.config.json\n`);
+    io.stdout.write(`${configExists ? 'Updated' : 'Created'} kist.config.json\n`);
   } else {
-    io.stdout.write('Kept existing cairn.config.json\n');
+    io.stdout.write('Kept existing kist.config.json\n');
   }
 
   // 2. .env.example (always placeholders only)
@@ -319,15 +319,15 @@ export async function runInit(argv: string[], io: InitIo): Promise<number> {
   } else if (await fileExists(envPath)) {
     io.stdout.write('Kept existing .env (never overwritten).\n');
   } else {
-    io.stdout.write('Tip: Copy .env.example to .env and add your Cairn API keys.\n');
+    io.stdout.write('Tip: Copy .env.example to .env and add your Kist API keys.\n');
   }
 
   io.stdout.write(
     [
       '',
       'Next steps:',
-      '  1. pnpm add @cairn-cms/sdk',
-      '  2. npx @cairn-cms/cli typegen',
+      '  1. pnpm add @kist-cms/sdk',
+      '  2. npx @kist-cms/cli typegen',
       '',
       `Starter snippet (${validFramework}):`,
       getFrameworkSnippet(validFramework, space),

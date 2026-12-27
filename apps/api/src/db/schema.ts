@@ -11,7 +11,7 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core';
 import { sql } from 'drizzle-orm';
-import type { FieldDefinition } from '@cairn-cms/shared';
+import type { FieldDefinition } from '@kist-cms/shared';
 
 // 1. users
 export const users = pgTable('users', {

@@ -8,7 +8,7 @@ import {
   validateCharityNumber,
   type CharityRegulator,
   type SpaceRole,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
@@ -508,7 +508,7 @@ export function SettingsPage() {
   return (
     <AppShell
       title="Space Settings"
-      pageTitle="Space Settings | Cairn Studio"
+      pageTitle="Space Settings | Kist Studio"
       subtitle="Charity registration details, multilingual locales, team access, and resource quotas."
     >
       {loadError ? (
@@ -893,7 +893,7 @@ export function SettingsPage() {
                     </span>
                   </div>
                   <progress
-                    className="cairn-progress"
+                    className="kist-progress"
                     value={stats.quotas.entries.used}
                     max={Math.max(1, stats.quotas.entries.limit)}
                   />
@@ -907,7 +907,7 @@ export function SettingsPage() {
                     </span>
                   </div>
                   <progress
-                    className="cairn-progress"
+                    className="kist-progress"
                     value={stats.quotas.storageBytes.used}
                     max={Math.max(1, stats.quotas.storageBytes.limit)}
                   />
@@ -921,7 +921,7 @@ export function SettingsPage() {
                     </span>
                   </div>
                   <progress
-                    className="cairn-progress"
+                    className="kist-progress"
                     value={stats.quotas.apiRequestsMonthly.used}
                     max={Math.max(1, stats.quotas.apiRequestsMonthly.limit)}
                   />
@@ -936,7 +936,7 @@ export function SettingsPage() {
         open={revealedInviteUrl !== null}
         onClose={() => setRevealedInviteUrl(null)}
         title="Invitation Link Created"
-        description="Copy this single-use link now — Cairn stores only a cryptographic hash and cannot display this token again."
+        description="Copy this single-use link now — Kist stores only a cryptographic hash and cannot display this token again."
         size="md"
         footer={
           <>

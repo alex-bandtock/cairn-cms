@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { z } from 'zod';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
 import type { StorageAdapter } from './storage/types.js';
@@ -119,7 +119,7 @@ function parseFocalPointField(
 }
 
 export function createAssetAdminRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   storage: StorageAdapter;
   onAssetEvent?: (

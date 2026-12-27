@@ -1664,7 +1664,7 @@ describe('Multi-tenant space switch state isolation', () => {
     await new Promise((r) => setTimeout(r, 25));
 
     expect(screen.getByTestId('active-space-slug').textContent).toBe('space-b');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-b');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-b');
 
     // 4. Also prove AuthContext.refresh('space-a') with explicit preferredSpaceSlug does NOT hijack a newer user switch!
     fireEvent.change(screen.getAllByLabelText('Switch active charity space')[0]!, {
@@ -1693,7 +1693,7 @@ describe('Multi-tenant space switch state isolation', () => {
     await new Promise((r) => setTimeout(r, 25));
 
     expect(screen.getByTestId('active-space-slug').textContent).toBe('space-b');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-b');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-b');
   });
 
   it('Round 5 R5-F1 (PROBE 1): stale in-flight refresh() resolving after logout() does NOT resurrect user/localStorage or redirect off /login', async () => {
@@ -1807,7 +1807,7 @@ describe('Multi-tenant space switch state isolation', () => {
       expect(nameInput.value).toBe('Alpha Charity');
     });
     expect(screen.getByTestId('probe-user').textContent).toBe('admin@example.org');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-a');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-a');
 
     // Trigger Save Space Settings -> starts 2nd GET /api/auth/status (held pending)
     fireEvent.click(screen.getByRole('button', { name: /Save Space Settings/i }));
@@ -1824,7 +1824,7 @@ describe('Multi-tenant space switch state isolation', () => {
       expect(screen.getByTestId('probe-user').textContent).toBe('null');
       expect(screen.getByTestId('probe-space').textContent).toBe('null');
     });
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBeNull();
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBeNull();
 
     // Now resolve the stale pre-logout GET /api/auth/status
     pendingStatusResolvers.shift()!(makeAuthStatusResponse([SPACE_A, SPACE_B]));
@@ -1836,7 +1836,7 @@ describe('Multi-tenant space switch state isolation', () => {
     expect(screen.getByTestId('probe-space').textContent).toBe('null');
     expect(latestAuthRef.current?.user).toBeNull();
     expect(latestAuthRef.current?.spaces).toEqual([]);
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBeNull();
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBeNull();
   });
 
   it('Round 5 R5-F1 (epoch loading & mid-logout guard): stale initial refresh() does not prematurely clear loading and mid-logout refresh() cannot resurrect session', async () => {
@@ -1944,7 +1944,7 @@ describe('Multi-tenant space switch state isolation', () => {
     expect(await midLogoutRefresh).toBeNull();
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.getByTestId('probe-user').textContent).toBe('null');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBeNull();
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBeNull();
   });
 
   it('Round 5 R5-F1 (PROBE 2, PROBE 3, PROBE 6): stale refresh() cannot overwrite newer refresh(), hydrateSession(), or 401 unauthorizedListener', async () => {
@@ -2048,7 +2048,7 @@ describe('Multi-tenant space switch state isolation', () => {
         'space-a:suspended,space-b:active,space-c:active',
       );
     });
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-c');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-c');
 
     // Resolve older #1 AFTERWARDS with stale [SPACE_A:active, SPACE_B:active] -> MUST be discarded!
     firstPending.resolve(makeAuthStatusResponse([SPACE_A, SPACE_B]));
@@ -2060,7 +2060,7 @@ describe('Multi-tenant space switch state isolation', () => {
     expect(screen.getByTestId('probe-spaces').textContent).toBe(
       'space-a:suspended,space-b:active,space-c:active',
     );
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-c');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-c');
 
     // --- PROBE 3: Stale refresh() vs hydrateSession() (and stale error does not overwrite) ---
     const staleRefresh3 = latestAuth!.refresh();
@@ -2082,7 +2082,7 @@ describe('Multi-tenant space switch state isolation', () => {
 
     expect(screen.getByTestId('probe-space').textContent).toBe('space-c');
     expect(screen.getByTestId('probe-spaces').textContent).toBe('space-a:active,space-c:active');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBe('space-c');
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBe('space-c');
 
     // Also verify a rejecting stale refresh() does NOT pollute error after hydrateSession()
     const failingStaleRefresh = latestAuth!.refresh();
@@ -2108,7 +2108,7 @@ describe('Multi-tenant space switch state isolation', () => {
       expect(screen.getByTestId('probe-user').textContent).toBe('null');
       expect(screen.getByTestId('probe-space').textContent).toBe('null');
     });
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBeNull();
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBeNull();
 
     // Resolve earlier pre-401 refresh -> MUST NOT resurrect expired session!
     sixthPending.resolve(makeAuthStatusResponse([SPACE_A, SPACE_B]));
@@ -2118,7 +2118,7 @@ describe('Multi-tenant space switch state isolation', () => {
     expect(screen.getByTestId('probe-user').textContent).toBe('null');
     expect(screen.getByTestId('probe-space').textContent).toBe('null');
     expect(screen.getByTestId('probe-spaces').textContent).toBe('');
-    expect(window.localStorage.getItem('cairn:activeSpaceSlug')).toBeNull();
+    expect(window.localStorage.getItem('kist:activeSpaceSlug')).toBeNull();
   });
 
   it('Round 5 R5-F2 (PROBE 4 & PROBE 4b): EntryEditorPage rollback immediately syncs JSON textarea, clears invalid JSON syntax errors, and unblocks Save Draft', async () => {

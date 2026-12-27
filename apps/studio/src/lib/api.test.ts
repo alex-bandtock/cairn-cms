@@ -12,7 +12,7 @@ describe('apiFetch & StudioApiError', () => {
     setUnauthorizedListener(null);
   });
 
-  it('sends credentials: include and omits X-Cairn-CSRF on GET', async () => {
+  it('sends credentials: include and omits X-Kist-CSRF on GET', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ ok: true }), {
         status: 200,
@@ -27,10 +27,10 @@ describe('apiFetch & StudioApiError', () => {
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(init.credentials).toBe('include');
     const headers = init.headers as Headers;
-    expect(headers.get('X-Cairn-CSRF')).toBeNull();
+    expect(headers.get('X-Kist-CSRF')).toBeNull();
   });
 
-  it('attaches X-Cairn-CSRF: 1 and JSON Content-Type on POST/PATCH/DELETE', async () => {
+  it('attaches X-Kist-CSRF: 1 and JSON Content-Type on POST/PATCH/DELETE', async () => {
     const fetchMock = vi.fn().mockImplementation(
       () =>
         Promise.resolve(
@@ -54,12 +54,12 @@ describe('apiFetch & StudioApiError', () => {
       const init = call[1] as RequestInit;
       const headers = init.headers as Headers;
       expect(init.credentials).toBe('include');
-      expect(headers.get('X-Cairn-CSRF')).toBe('1');
+      expect(headers.get('X-Kist-CSRF')).toBe('1');
       expect(headers.get('Content-Type')).toBe('application/json');
     }
   });
 
-  it('omits Content-Type when sending FormData while keeping X-Cairn-CSRF: 1', async () => {
+  it('omits Content-Type when sending FormData while keeping X-Kist-CSRF: 1', async () => {
     const fetchMock = vi.fn().mockResolvedValue(
       new Response(JSON.stringify({ asset: { id: 'a1' } }), { status: 201 }),
     );
@@ -74,7 +74,7 @@ describe('apiFetch & StudioApiError', () => {
 
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     const headers = init.headers as Headers;
-    expect(headers.get('X-Cairn-CSRF')).toBe('1');
+    expect(headers.get('X-Kist-CSRF')).toBe('1');
     expect(headers.get('Content-Type')).toBeNull();
     expect(init.body).toBeInstanceOf(FormData);
   });

@@ -1,13 +1,13 @@
-# Deploying Cairn CMS on Google Cloud Run (`europe-west2`)
+# Deploying Kist CMS on Google Cloud Run (`europe-west2`)
 
-Deploy Cairn CMS as a single lean container (`~147 MiB`, `~40 MB` compressed, `512Mi` RAM, scale-to-zero) on **Google Cloud Run v2** with **London (`europe-west2`)** data residency for UK charities and UK GDPR compliance.
+Deploy Kist CMS as a single lean container (`~147 MiB`, `~40 MB` compressed, `512Mi` RAM, scale-to-zero) on **Google Cloud Run v2** with **London (`europe-west2`)** data residency for UK charities and UK GDPR compliance.
 
 Both the Bash script (`deploy-gcp.sh`) and the Terraform configuration (`terraform/`) share identical architecture and defaults:
 
-- **Default Tenancy:** `CAIRN_MODE=single-tenant` (auto-bootstraps one charity space; ideal for handing off to a charity). Pass `--mode multi-tenant` (or `cairn_mode = "multi-tenant"`) to run a multi-charity hosted SaaS with Super-Admin provisioning and the public charity onboarding queue (`/request-space`).
+- **Default Tenancy:** `KIST_MODE=single-tenant` (auto-bootstraps one charity space; ideal for handing off to a charity). Pass `--mode multi-tenant` (or `kist_mode = "multi-tenant"`) to run a multi-charity hosted SaaS with Super-Admin provisioning and the public charity onboarding queue (`/request-space`).
 - **Default Region:** `europe-west2` (London) across Cloud Run, Cloud SQL, Cloud Storage, Secret Manager (`user-managed` replication in `europe-west2`), Artifact Registry, and Cloud Scheduler.
 - **Database Choice:** Managed **Cloud SQL PostgreSQL 16** (`db-f1-micro`, `max_connections=60`, `ENCRYPTED_ONLY` SSL, daily automated backups with 14-day retention) **or** any external PostgreSQL 16 URL (Neon / Supabase free tier) via `--external-db` / `external_database_url` to skip Cloud SQL completely.
-- **Media Storage:** Private **Google Cloud Storage** bucket (`uniform_bucket_level_access`, `public_access_prevention = enforced`). Cairn authenticates automatically via the Cloud Run metadata server (`roles/storage.objectAdmin`) with zero cloud SDK bloat and delivers WebP/AVIF resized assets through `/api/media/:space/:assetId`.
+- **Media Storage:** Private **Google Cloud Storage** bucket (`uniform_bucket_level_access`, `public_access_prevention = enforced`). Kist authenticates automatically via the Cloud Run metadata server (`roles/storage.objectAdmin`) with zero cloud SDK bloat and delivers WebP/AVIF resized assets through `/api/media/:space/:assetId`.
 - **Scheduled Publishing:** Internal in-process ticker is disabled (`INTERNAL_SCHEDULER_ENABLED=false`) so Cloud Run scales cleanly to zero; **Cloud Scheduler** calls `POST /api/internal/cron/publish-scheduled` every 5 minutes (`Europe/London`) authenticated with `Authorization: Bearer <CRON_SECRET>`.
 
 ---
@@ -61,13 +61,13 @@ Keeping all charity supporter, trustee, and editorial data inside the UK is the 
 ```bash
 ./deploy/gcp/deploy-gcp.sh \
   --project my-charity-project \
-  --external-db "postgresql://user:pass@ep-example.eu-west-2.aws.neon.tech/cairn?sslmode=require"
+  --external-db "postgresql://user:pass@ep-example.eu-west-2.aws.neon.tech/kist?sslmode=require"
 ```
 
 ### Deploy Multi-Tenant Hosted SaaS (for multiple UK charities)
 ```bash
 ./deploy/gcp/deploy-gcp.sh \
-  --project my-cairn-saas \
+  --project my-kist-saas \
   --mode multi-tenant \
   --db-tier db-g1-small
 ```
@@ -84,7 +84,7 @@ export PROJECT_ID="my-charity-project"
 export REGION="europe-west2"
 
 gcloud services enable artifactregistry.googleapis.com cloudbuild.googleapis.com --project="$PROJECT_ID"
-gcloud artifacts repositories create cairn-cms \
+gcloud artifacts repositories create kist-cms \
   --project="$PROJECT_ID" \
   --location="$REGION" \
   --repository-format=docker || true
@@ -92,7 +92,7 @@ gcloud artifacts repositories create cairn-cms \
 gcloud builds submit . \
   --project="$PROJECT_ID" \
   --region="$REGION" \
-  --tag="${REGION}-docker.pkg.dev/${PROJECT_ID}/cairn-cms/cairn-cms:v0.1.0"
+  --tag="${REGION}-docker.pkg.dev/${PROJECT_ID}/kist-cms/kist-cms:v0.1.0"
 ```
 
 ### 2. Configure variables and apply
@@ -122,7 +122,7 @@ Map a charity domain such as `cms.mycharity.org.uk` directly to Cloud Run (Googl
 
 ```bash
 gcloud beta run domain-mappings create \
-  --service=cairn-cms \
+  --service=kist-cms \
   --domain=cms.mycharity.org.uk \
   --region=europe-west2 \
   --project=my-charity-project
@@ -131,7 +131,7 @@ gcloud beta run domain-mappings create \
 Follow the DNS record output (`CNAME` / `A` / `AAAA`), then update `APP_URL`:
 
 ```bash
-gcloud run services update cairn-cms \
+gcloud run services update kist-cms \
   --region=europe-west2 \
   --project=my-charity-project \
   --update-env-vars="APP_URL=https://cms.mycharity.org.uk"
@@ -141,15 +141,15 @@ gcloud run services update cairn-cms \
 
 ## Zero-Downtime Upgrades
 
-Cairn runs Drizzle migrations automatically on startup (`AUTO_MIGRATE=true`) protected by a PostgreSQL advisory lock (`pg_advisory_lock(742019381)`), so rolling Cloud Run revisions migrate cleanly without race conditions:
+Kist runs Drizzle migrations automatically on startup (`AUTO_MIGRATE=true`) protected by a PostgreSQL advisory lock (`pg_advisory_lock(742019381)`), so rolling Cloud Run revisions migrate cleanly without race conditions:
 
 ```bash
 # Re-run deploy-gcp.sh with your existing flags (idempotent; preserves secrets & DB)
 ./deploy/gcp/deploy-gcp.sh --project my-charity-project
 
 # Or deploy a new tagged image directly
-gcloud run deploy cairn-cms \
+gcloud run deploy kist-cms \
   --project=my-charity-project \
   --region=europe-west2 \
-  --image="europe-west2-docker.pkg.dev/my-charity-project/cairn-cms/cairn-cms:v0.2.0"
+  --image="europe-west2-docker.pkg.dev/my-charity-project/kist-cms/kist-cms:v0.2.0"
 ```

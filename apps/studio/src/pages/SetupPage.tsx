@@ -6,17 +6,17 @@ import {
   slugifyText,
   validateCharityNumber,
   type CharityRegulator,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
-import { CairnEmblem, IconAlert } from '../components/Icons';
+import { KistEmblem, IconAlert } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, extractFieldErrors, StudioApiError } from '../lib/api';
 import type { AuthUserDTO, UserSpaceDTO } from '../lib/types';
 
 export function SetupPage() {
-  usePageTitle('Initial Setup | Cairn Studio');
+  usePageTitle('Initial Setup | Kist Studio');
   const { status, hydrateSession, refresh } = useAuth();
   const { announce } = useLiveAnnouncer();
   const navigate = useNavigate();
@@ -75,7 +75,7 @@ export function SetupPage() {
       });
       hydrateSession(res);
       await refresh();
-      announce('Setup complete. Welcome to Cairn Studio.');
+      announce('Setup complete. Welcome to Kist Studio.');
       if (mode === 'multi-tenant' && res.spaces.length === 0) {
         navigate('/admin', { replace: true });
       } else {
@@ -102,9 +102,9 @@ export function SetupPage() {
     <div className="auth-shell">
       <main id="main-content" className="auth-card auth-card--wide">
         <div className="auth-brand">
-          <CairnEmblem size={34} />
+          <KistEmblem size={34} />
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Welcome to Cairn</h1>
+            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Welcome to Kist</h1>
             <p className="muted small-text" style={{ margin: 0 }}>
               {mode === 'multi-tenant'
                 ? 'Create your initial platform Super-Admin account.'

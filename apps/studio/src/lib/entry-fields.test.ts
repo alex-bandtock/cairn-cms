@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { slugifyEntrySlug, type FieldDefinition } from '@cairn-cms/shared';
+import { slugifyEntrySlug, type FieldDefinition } from '@kist-cms/shared';
 import {
   buildEntryPayload,
   cleanFieldValidations,

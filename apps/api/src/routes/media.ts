@@ -1,6 +1,6 @@
 import { Hono } from 'hono';
 import { and, eq } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import { assets } from '../db/schema.js';
 import type { StorageAdapter } from '../media/storage/types.js';
 import {
@@ -18,7 +18,7 @@ import { UUID_REGEX, findSpaceByIdentifier } from '../auth/rbac.js';
 import { AppError } from '../errors.js';
 
 export function createMediaRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   storage: StorageAdapter;
 }) {
   const { db, storage } = deps;

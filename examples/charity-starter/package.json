@@ -1,5 +1,5 @@
 {
-  "name": "@cairn-cms/charity-starter",
+  "name": "@kist-cms/charity-starter",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@astrojs/node": "^9.5.5",
-    "@cairn-cms/sdk": "workspace:*",
+    "@kist-cms/sdk": "workspace:*",
     "astro": "^5.17.3"
   },
   "devDependencies": {

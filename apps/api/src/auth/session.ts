@@ -2,11 +2,11 @@ import crypto from 'node:crypto';
 import type { Context } from 'hono';
 import { getCookie, setCookie } from 'hono/cookie';
 import { and, eq, gt, lte } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import { sessions, users, type UserRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 
-export const SESSION_COOKIE_NAME = 'cairn_session';
+export const SESSION_COOKIE_NAME = 'kist_session';
 export const SESSION_TTL_MS = 14 * 24 * 60 * 60 * 1000; // 14 days
 export const SESSION_TTL_SECONDS = Math.floor(SESSION_TTL_MS / 1000);
 export const SESSION_TOUCH_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
@@ -25,7 +25,7 @@ export interface SessionMeta {
 }
 
 export async function createSession(
-  db: CairnDb,
+  db: KistDb,
   userId: string,
   meta: SessionMeta = {},
 ): Promise<{ rawToken: string; sessionId: string; expiresAt: Date }> {
@@ -58,7 +58,7 @@ export interface ValidatedSession {
 }
 
 export async function validateSession(
-  db: CairnDb,
+  db: KistDb,
   rawToken: string | undefined | null,
 ): Promise<ValidatedSession | null> {
   if (!rawToken || rawToken.length < 16 || rawToken.length > 256) {
@@ -101,7 +101,7 @@ export async function validateSession(
 }
 
 export async function revokeSession(
-  db: CairnDb,
+  db: KistDb,
   rawTokenOrSessionId: string,
   isHashed = false,
 ): Promise<void> {

@@ -16,8 +16,8 @@ COPY examples/charity-starter/package.json ./examples/charity-starter/
 
 # 2. Install only dependencies needed to build shared, api, and studio (musl ABI)
 RUN pnpm install --frozen-lockfile \
-  --filter @cairn-cms/api... \
-  --filter @cairn-cms/studio...
+  --filter @kist-cms/api... \
+  --filter @kist-cms/studio...
 
 # 3. Copy source files for shared, api, and studio
 COPY packages/shared ./packages/shared
@@ -25,12 +25,12 @@ COPY apps/api ./apps/api
 COPY apps/studio ./apps/studio
 
 # 4. Build in topological order: shared -> api & studio
-RUN pnpm --filter @cairn-cms/shared build \
-  && pnpm --filter @cairn-cms/api build \
-  && pnpm --filter @cairn-cms/studio build
+RUN pnpm --filter @kist-cms/shared build \
+  && pnpm --filter @kist-cms/api build \
+  && pnpm --filter @kist-cms/studio build
 
-# 5. Materialize lean production bundle for @cairn-cms/api + Admin Studio SPA
-RUN pnpm --filter @cairn-cms/api --prod deploy /prod/api \
+# 5. Materialize lean production bundle for @kist-cms/api + Admin Studio SPA
+RUN pnpm --filter @kist-cms/api --prod deploy /prod/api \
   && rm -rf \
     /prod/api/src \
     /prod/api/tests \
@@ -58,7 +58,7 @@ WORKDIR /app
 ENV NODE_ENV=production \
     HOST=0.0.0.0 \
     PORT=3000 \
-    CAIRN_MODE=single-tenant \
+    KIST_MODE=single-tenant \
     STORAGE_DRIVER=local \
     UPLOAD_DIR=/app/uploads \
     ADMIN_DIST_DIR=/app/public \

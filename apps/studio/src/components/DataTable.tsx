@@ -52,7 +52,7 @@ export function DataTable<T>({
 
   return (
     <div tabIndex={0} role="region" aria-labelledby={captionId} className="table-wrapper">
-      <table className="cairn-table">
+      <table className="kist-table">
         <caption id={captionId} className={hideCaptionVisually ? 'visually-hidden' : undefined}>
           {caption}
         </caption>

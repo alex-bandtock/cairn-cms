@@ -5,8 +5,8 @@ import {
   type DeliveryAsset,
   type DeliveryEntry,
   type DeliveryIncludes,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   assets,
   contentTypes,
@@ -56,7 +56,7 @@ function collectLinks(
  * Enforces strict same-space scoping and Delivery vs Preview draft isolation.
  */
 export async function hydrateIncludes(params: {
-  db: CairnDb;
+  db: KistDb;
   space: SpaceRow;
   rootEntries: DeliveryEntry[];
   depth: 0 | 1 | 2;

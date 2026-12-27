@@ -6,17 +6,17 @@ import {
   slugifyText,
   validateCharityNumber,
   type CharityRegulator,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
-import { CairnEmblem, IconAlert, IconCheck } from '../components/Icons';
+import { KistEmblem, IconAlert, IconCheck } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, extractFieldErrors, StudioApiError } from '../lib/api';
 import type { SpaceRequestRowDTO } from '../lib/types';
 
 export function RequestSpacePage() {
-  usePageTitle('Request a Charity Space | Cairn');
+  usePageTitle('Request a Charity Space | Kist');
   const { status } = useAuth();
   const { announce } = useLiveAnnouncer();
 
@@ -42,11 +42,11 @@ export function RequestSpacePage() {
       <div className="auth-shell">
         <main id="main-content" className="auth-card stack">
           <div className="auth-brand">
-            <CairnEmblem size={32} />
+            <KistEmblem size={32} />
             <h1 style={{ margin: 0, fontSize: '1.45rem' }}>Single-Tenant Instance</h1>
           </div>
           <p className="muted">
-            This Cairn CMS instance is running in single-tenant mode. Public charity space requests
+            This Kist CMS instance is running in single-tenant mode. Public charity space requests
             are disabled.
           </p>
           <div>
@@ -110,7 +110,7 @@ export function RequestSpacePage() {
     <div className="auth-shell">
       <main id="main-content" className="auth-card auth-card--wide stack">
         <div className="auth-brand">
-          <CairnEmblem size={34} />
+          <KistEmblem size={34} />
           <div>
             <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Request a Charity Space</h1>
             <p className="muted small-text" style={{ margin: 0 }}>
@@ -133,7 +133,7 @@ export function RequestSpacePage() {
                   slug <code>{submitted.requestedSlug}</code>).
                 </p>
                 <p style={{ margin: 0 }}>
-                  What happens next: a Cairn administrator will verify your charity registration and
+                  What happens next: a Kist administrator will verify your charity registration and
                   send an administrator invitation link to{' '}
                   <strong>{submitted.contactEmail}</strong>.
                 </p>
@@ -321,7 +321,7 @@ export function RequestSpacePage() {
             <FieldWrapper
               id={`${idPrefix}-notes`}
               label="Tell us about your charity (optional)"
-              hint="Briefly describe your work and what website you plan to power with Cairn."
+              hint="Briefly describe your work and what website you plan to power with Kist."
               error={fieldErrors.notes?.[0]}
             >
               {(props) => (

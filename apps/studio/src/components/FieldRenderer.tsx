@@ -7,7 +7,7 @@ import {
   type EntryLink,
   type FieldDefinition,
   type RichTextDocument,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import {
   datetimeLocalToIso,
   getFallbackPreviewHint,

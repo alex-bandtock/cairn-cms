@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it, vi } from 'vitest';
-import { CairnApiError, createCairnClient } from '../src/index.js';
+import { KistApiError, createKistClient } from '../src/index.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const pkgRoot = path.resolve(__dirname, '..');
@@ -15,27 +15,27 @@ function jsonResponse(body: unknown, status = 200, headers?: Record<string, stri
   });
 }
 
-describe('createCairnClient', () => {
+describe('createKistClient', () => {
   it('validates required baseUrl, space, and apiKey', () => {
     expect(() =>
-      createCairnClient({ baseUrl: '', space: 'demo', apiKey: 'crn_live_1234567890123456' }),
+      createKistClient({ baseUrl: '', space: 'demo', apiKey: 'crn_live_1234567890123456' }),
     ).toThrow(TypeError);
     expect(() =>
-      createCairnClient({
+      createKistClient({
         baseUrl: 'http://localhost:3000',
         space: '   ',
         apiKey: 'crn_live_1234567890123456',
       }),
     ).toThrow(TypeError);
     expect(() =>
-      createCairnClient({
+      createKistClient({
         baseUrl: 'http://localhost:3000',
         space: 'demo',
         apiKey: '',
       }),
     ).toThrow(TypeError);
     expect(() =>
-      createCairnClient({
+      createKistClient({
         baseUrl: 'http://localhost:3000',
         space: 'demo',
         accessToken: '   ',
@@ -46,7 +46,7 @@ describe('createCairnClient', () => {
   it('rejects dot-segment traversal ("." / "..") and empty path segments across all client methods', async () => {
     for (const badSpace of ['.', '..']) {
       expect(() =>
-        createCairnClient({
+        createKistClient({
           baseUrl: 'http://localhost:3000',
           space: badSpace,
           apiKey: 'crn_live_1234567890123456',
@@ -55,7 +55,7 @@ describe('createCairnClient', () => {
     }
 
     const fetchMock = vi.fn<typeof fetch>();
-    const client = createCairnClient({
+    const client = createKistClient({
       baseUrl: 'http://localhost:3000',
       space: 'demo',
       apiKey: 'crn_live_1234567890123456',
@@ -85,7 +85,7 @@ describe('createCairnClient', () => {
       }),
     );
 
-    const delivery = createCairnClient({
+    const delivery = createKistClient({
       baseUrl: 'http://localhost:3000',
       space: 'demo',
       accessToken: 'crn_live_alias_token',
@@ -152,7 +152,7 @@ describe('createCairnClient', () => {
       }),
     );
 
-    const client = createCairnClient({
+    const client = createKistClient({
       baseUrl: 'https://cms.example.org///',
       space: 'forth-community-pantry',
       apiKey: 'crn_live_secret_token_1234',
@@ -200,7 +200,7 @@ describe('createCairnClient', () => {
     expect(res.items[0]!.fields.author.fields.fullName).toBe('Morag MacLeod');
   });
 
-  it('returns null ONLY on HTTP 404 for single-resource fetchers and throws CairnApiError on other statuses', async () => {
+  it('returns null ONLY on HTTP 404 for single-resource fetchers and throws KistApiError on other statuses', async () => {
     const fetchMock = vi
       .fn<typeof fetch>()
       .mockResolvedValueOnce(
@@ -232,7 +232,7 @@ describe('createCairnClient', () => {
         ),
       );
 
-    const client = createCairnClient({
+    const client = createKistClient({
       baseUrl: 'http://localhost:3000',
       space: 'demo',
       apiKey: 'crn_live_secret_token_1234',
@@ -246,17 +246,17 @@ describe('createCairnClient', () => {
     expect(await client.getAsset('missing-asset')).toBeNull();
 
     await expect(client.getEntry('draft-id', { preview: true })).rejects.toMatchObject({
-      name: 'CairnApiError',
+      name: 'KistApiError',
       status: 403,
       code: 'PREVIEW_KEY_REQUIRED',
     });
 
     try {
       await client.getEntries();
-      expect.fail('Expected CairnApiError on 429');
+      expect.fail('Expected KistApiError on 429');
     } catch (err) {
-      expect(err).toBeInstanceOf(CairnApiError);
-      const apiErr = err as CairnApiError;
+      expect(err).toBeInstanceOf(KistApiError);
+      const apiErr = err as KistApiError;
       expect(apiErr.status).toBe(429);
       expect(apiErr.code).toBe('QUOTA_EXCEEDED');
       expect(apiErr.retryAfter).toBe(120);
@@ -276,7 +276,7 @@ describe('createCairnClient', () => {
       }),
     );
 
-    const liveClient = createCairnClient({
+    const liveClient = createKistClient({
       baseUrl: 'https://cms.example.org',
       space: 'demo',
       apiKey: 'crn_live_1234567890123456',
@@ -317,11 +317,11 @@ describe('createCairnClient', () => {
     const cjsMod = require(cjsPath) as Record<string, unknown>;
 
     for (const mod of [esmMod, cjsMod]) {
-      expect(typeof mod.createCairnClient).toBe('function');
+      expect(typeof mod.createKistClient).toBe('function');
       expect(typeof mod.hydrateIncludes).toBe('function');
       expect(typeof mod.renderRichTextToHtml).toBe('function');
       expect(typeof mod.getImageUrl).toBe('function');
-      expect(typeof mod.CairnApiError).toBe('function');
+      expect(typeof mod.KistApiError).toBe('function');
     }
   });
 });

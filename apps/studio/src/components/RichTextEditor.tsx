@@ -4,13 +4,13 @@ import StarterKit from '@tiptap/starter-kit';
 import Link from '@tiptap/extension-link';
 import Placeholder from '@tiptap/extension-placeholder';
 import Image from '@tiptap/extension-image';
-import type { RichTextDocument } from '@cairn-cms/shared';
+import type { RichTextDocument } from '@kist-cms/shared';
 import { isSafeRichTextUri } from '../lib/format';
 import type { AssetDTO } from '../lib/types';
 import { MediaPickerDialog } from './MediaPickerDialog';
 import { ModalDialog } from './ModalDialog';
 
-const CairnImage = Image.extend({
+const KistImage = Image.extend({
   addAttributes() {
     return {
       ...this.parent?.(),
@@ -111,7 +111,7 @@ export function RichTextEditor({
       Placeholder.configure({
         placeholder,
       }),
-      CairnImage.configure({
+      KistImage.configure({
         inline: false,
         allowBase64: false,
       }),

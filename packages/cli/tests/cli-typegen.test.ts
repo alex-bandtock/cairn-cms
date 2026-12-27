@@ -54,7 +54,7 @@ function getFreePort(): Promise<number> {
   });
 }
 
-describe('cairn typegen CLI (mock server + live M2 API)', () => {
+describe('kist typegen CLI (mock server + live M2 API)', () => {
   let mockServer: http.Server;
   let mockUrl = '';
   let lastAuthHeader = '';
@@ -185,11 +185,11 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
     expect(info.mode & 0o111).not.toBe(0);
   });
 
-  it('enforces strict precedence (CLI flags > env vars > cairn.config.json > defaults) and supports --token alias', async () => {
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-typegen-prec-'));
+  it('enforces strict precedence (CLI flags > env vars > kist.config.json > defaults) and supports --token alias', async () => {
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-typegen-prec-'));
     try {
       await writeFile(
-        path.join(tmpDir, 'cairn.config.json'),
+        path.join(tmpDir, 'kist.config.json'),
         JSON.stringify({
           url: 'http://127.0.0.1:1',
           space: 'config-space',
@@ -204,10 +204,10 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
         {
           cwd: tmpDir,
           env: {
-            CAIRN_URL: mockUrl,
-            CAIRN_SPACE: 'demo-charity',
-            CAIRN_API_KEY: 'crn_live_env_secret_0002',
-            CAIRN_TYPES_OUT: './from-env.ts',
+            KIST_URL: mockUrl,
+            KIST_SPACE: 'demo-charity',
+            KIST_API_KEY: 'crn_live_env_secret_0002',
+            KIST_TYPES_OUT: './from-env.ts',
           },
         },
       );
@@ -226,7 +226,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
 
   it('returns clear non-zero errors on invalid flags, HTTP 401/403/404/429/500, malformed JSON, unreachable host, and never leaks secrets', async () => {
     const secretKey = 'crn_live_super_secret_do_not_echo_9999';
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-typegen-err-'));
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-typegen-err-'));
 
     try {
       const unknownCmd = await runBin(['bogus'], { cwd: tmpDir });
@@ -302,16 +302,16 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
         { cwd: tmpDir },
       );
       expect(unreachable.exitCode).toBe(1);
-      expect(unreachable.stderr).toContain('Failed to reach Cairn API');
+      expect(unreachable.stderr).toContain('Failed to reach Kist API');
       expect(unreachable.stderr).not.toContain(secretKey);
     } finally {
       await rm(tmpDir, { recursive: true, force: true });
     }
   });
 
-  it('runs live cairn typegen against real seeded M2 API (Forth Community Pantry) and passes tsc --noEmit --strict', async () => {
-    const dbName = `cairn_test_cli_${process.pid}_${Date.now()}`;
-    const basePg = new URL(process.env.DATABASE_URL ?? 'postgresql://cairn:cairn@127.0.0.1:5432/cairn');
+  it('runs live kist typegen against real seeded M2 API (Forth Community Pantry) and passes tsc --noEmit --strict', async () => {
+    const dbName = `kist_test_cli_${process.pid}_${Date.now()}`;
+    const basePg = new URL(process.env.DATABASE_URL ?? 'postgresql://kist:kist@127.0.0.1:5432/kist');
     const adminUrl = new URL(basePg.toString());
     adminUrl.pathname = '/postgres';
     const testDbUrl = new URL(basePg.toString());
@@ -331,7 +331,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
     await adminClient.query(`CREATE DATABASE "${dbName}"`);
     await adminClient.end();
 
-    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-cli-live-'));
+    const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-cli-live-'));
     const uploadDir = path.join(tmpDir, 'uploads');
     const port = await getFreePort();
     const apiBaseUrl = `http://127.0.0.1:${port}`;
@@ -345,7 +345,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
       PORT: String(port),
       DATABASE_URL: testDbUrl.toString(),
       APP_URL: apiBaseUrl,
-      CAIRN_MODE: 'single-tenant',
+      KIST_MODE: 'single-tenant',
       STORAGE_DRIVER: 'local',
       UPLOAD_DIR: uploadDir,
       AUTO_MIGRATE: 'true',
@@ -383,7 +383,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
       }
 
       // Run compiled CLI directly against live API
-      const outFile = path.join(tmpDir, 'generated/cairn.types.ts');
+      const outFile = path.join(tmpDir, 'generated/kist.types.ts');
       const res = await runBin(
         [
           'typegen',
@@ -414,9 +414,9 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
       ]) {
         expect(generated).toContain(`export interface ${iface}`);
       }
-      expect(generated).toContain('export type CairnSingletonId = "org_profile";');
+      expect(generated).toContain('export type KistSingletonId = "org_profile";');
       expect(generated).toContain('targetAmountGbp: number;');
-      expect(generated).toContain('author?: CairnEntry<TeamMemberFields> | null;');
+      expect(generated).toContain('author?: KistEntry<TeamMemberFields> | null;');
 
       // Compile with tsc --noEmit --strict
       const tsconfigPath = path.join(tmpDir, 'tsconfig.json');
@@ -432,7 +432,7 @@ describe('cairn typegen CLI (mock server + live M2 API)', () => {
             noUnusedParameters: true,
             noEmit: true,
             skipLibCheck: true,
-            paths: { '@cairn-cms/sdk': [sdkDistTypes] },
+            paths: { '@kist-cms/sdk': [sdkDistTypes] },
           },
           files: [outFile],
         }),

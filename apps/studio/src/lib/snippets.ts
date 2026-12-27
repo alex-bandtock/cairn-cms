@@ -25,22 +25,22 @@ export function buildIntegrationSnippets(params: SnippetParams): SnippetTabDefin
       id: 'nextjs',
       label: 'Next.js',
       language: 'ts',
-      code: `// lib/cairn.ts
-import { createCairnClient } from '@cairn-cms/sdk';
+      code: `// lib/kist.ts
+import { createKistClient } from '@kist-cms/sdk';
 
-export const cairn = createCairnClient({
-  baseUrl: process.env.CAIRN_URL ?? '${baseUrl}',
-  space: process.env.CAIRN_SPACE ?? '${spaceSlug}',
-  apiKey: process.env.CAIRN_DELIVERY_KEY!,
+export const kist = createKistClient({
+  baseUrl: process.env.KIST_URL ?? '${baseUrl}',
+  space: process.env.KIST_SPACE ?? '${spaceSlug}',
+  apiKey: process.env.KIST_DELIVERY_KEY!,
   defaultLocale: '${defaultLocale}',
 });
 
 // app/news/page.tsx
-import { getImageUrl, renderRichTextToHtml } from '@cairn-cms/sdk';
-import { cairn } from '@/lib/cairn';
+import { getImageUrl, renderRichTextToHtml } from '@kist-cms/sdk';
+import { kist } from '@/lib/kist';
 
 export default async function ContentPage() {
-  const { items } = await cairn.getEntries('${sampleType}', {
+  const { items } = await kist.getEntries('${sampleType}', {
     limit: 10,
     include: 1,
     order: '-publishedAt',
@@ -62,17 +62,17 @@ export default async function ContentPage() {
       label: 'Astro',
       language: 'ts',
       code: `// src/pages/index.astro (frontmatter)
-import { createCairnClient, getImageUrl, renderRichTextToHtml } from '@cairn-cms/sdk';
+import { createKistClient, getImageUrl, renderRichTextToHtml } from '@kist-cms/sdk';
 
 const preview = Astro.url.searchParams.get('preview') === '1';
 const locale = Astro.url.searchParams.get('lang') ?? '${defaultLocale}';
 
-const client = createCairnClient({
-  baseUrl: import.meta.env.CAIRN_URL ?? '${baseUrl}',
-  space: import.meta.env.CAIRN_SPACE ?? '${spaceSlug}',
+const client = createKistClient({
+  baseUrl: import.meta.env.KIST_URL ?? '${baseUrl}',
+  space: import.meta.env.KIST_SPACE ?? '${spaceSlug}',
   apiKey: preview
-    ? import.meta.env.CAIRN_PREVIEW_KEY
-    : import.meta.env.CAIRN_DELIVERY_KEY,
+    ? import.meta.env.KIST_PREVIEW_KEY
+    : import.meta.env.KIST_DELIVERY_KEY,
   preview,
   defaultLocale: locale,
 });
@@ -84,14 +84,14 @@ const { items } = await client.getEntries('${sampleType}', { limit: 6, include: 
       id: 'eleventy',
       label: 'Eleventy',
       language: 'js',
-      code: `// _data/cairn.js
-import { createCairnClient } from '@cairn-cms/sdk';
+      code: `// _data/kist.js
+import { createKistClient } from '@kist-cms/sdk';
 
 export default async function () {
-  const client = createCairnClient({
-    baseUrl: process.env.CAIRN_URL ?? '${baseUrl}',
-    space: process.env.CAIRN_SPACE ?? '${spaceSlug}',
-    apiKey: process.env.CAIRN_DELIVERY_KEY,
+  const client = createKistClient({
+    baseUrl: process.env.KIST_URL ?? '${baseUrl}',
+    space: process.env.KIST_SPACE ?? '${spaceSlug}',
+    apiKey: process.env.KIST_DELIVERY_KEY,
     defaultLocale: '${defaultLocale}',
   });
 
@@ -107,16 +107,16 @@ export default async function () {
       id: 'vanilla',
       label: 'Vanilla JS',
       language: 'js',
-      code: `import { createCairnClient, getImageUrl, renderRichTextToHtml } from '@cairn-cms/sdk';
+      code: `import { createKistClient, getImageUrl, renderRichTextToHtml } from '@kist-cms/sdk';
 
-const cairn = createCairnClient({
+const kist = createKistClient({
   baseUrl: '${baseUrl}',
   space: '${spaceSlug}',
   apiKey: 'crn_live_YOUR_DELIVERY_KEY',
   defaultLocale: '${defaultLocale}',
 });
 
-const { items } = await cairn.getEntries('${sampleType}', {
+const { items } = await kist.getEntries('${sampleType}', {
   locale: '${defaultLocale}',
   limit: 10,
   include: 1,
@@ -148,8 +148,8 @@ export function buildCliSnippets(params: Pick<SnippetParams, 'baseUrl' | 'spaceS
 } {
   const baseUrl = params.baseUrl.replace(/\/+$/, '');
   return {
-    initCommand: `npx @cairn-cms/cli init --url "${baseUrl}" --space "${params.spaceSlug}" --framework astro`,
-    typegenCommand: `npx @cairn-cms/cli typegen --url "${baseUrl}" --space "${params.spaceSlug}" --key "$CAIRN_DELIVERY_KEY" --out ./src/cairn.types.ts`,
+    initCommand: `npx @kist-cms/cli init --url "${baseUrl}" --space "${params.spaceSlug}" --framework astro`,
+    typegenCommand: `npx @kist-cms/cli typegen --url "${baseUrl}" --space "${params.spaceSlug}" --key "$KIST_DELIVERY_KEY" --out ./src/kist.types.ts`,
     openApiUrl: `${baseUrl}/api/v1/openapi.json`,
   };
 }

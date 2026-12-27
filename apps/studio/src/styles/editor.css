@@ -1,4 +1,4 @@
-/* Cairn Studio — Entry Editor, TipTap Rich Text & Accessible Sortable Field List */
+/* Kist Studio — Entry Editor, TipTap Rich Text & Accessible Sortable Field List */
 
 .editor-action-bar {
   position: sticky;
@@ -300,8 +300,8 @@
   border-color: var(--color-edge);
 }
 
-html.cairn-dragging,
-html.cairn-dragging * {
+html.kist-dragging,
+html.kist-dragging * {
   cursor: grabbing !important;
   user-select: none !important;
 }

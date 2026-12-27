@@ -1,5 +1,5 @@
 {
-  "name": "@cairn-cms/studio",
+  "name": "@kist-cms/studio",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -12,7 +12,7 @@
     "clean": "rm -rf dist"
   },
   "dependencies": {
-    "@cairn-cms/shared": "workspace:*",
+    "@kist-cms/shared": "workspace:*",
     "@fontsource/fraunces": "^6.0.0",
     "@tiptap/core": "^2.27.3",
     "@tiptap/extension-image": "^2.27.3",

@@ -165,7 +165,7 @@ const EN_GB: SiteLabels = {
   emptyServices: 'No support services listed yet.',
   emptyTeam: 'Team profiles will appear here once published.',
   emptyPolicies: 'No policy documents published yet.',
-  poweredBy: 'Powered by Cairn CMS (Open Source, MIT)',
+  poweredBy: 'Powered by Kist CMS (Open Source, MIT)',
   categories: {
     news: 'News',
     impact: 'Impact',
@@ -279,7 +279,7 @@ const GD: SiteLabels = {
   emptyServices: 'Chan eil seirbheisean taic clàraichte fhathast.',
   emptyTeam: 'Bidh pròifilean na sgioba ri fhaicinn an seo.',
   emptyPolicies: 'Chan eil poileasaidhean air am foillseachadh fhathast.',
-  poweredBy: 'Le cumhachd Cairn CMS (Còd Fosgailte, MIT)',
+  poweredBy: 'Le cumhachd Kist CMS (Còd Fosgailte, MIT)',
   categories: {
     news: 'Naidheachd',
     impact: 'Buaidh',

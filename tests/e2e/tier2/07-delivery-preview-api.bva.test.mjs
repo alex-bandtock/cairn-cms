@@ -71,14 +71,14 @@ describe('Tier 2 BVA & Security — 07 Delivery & Preview API', () => {
     assertErrorEnvelope(noKeyRes, 401);
 
     // (b) Invalid Bearer key
-    const badBearerClient = createDeliveryClient(cfg.baseUrl, 'cairn_fake_invalid_key', {
+    const badBearerClient = createDeliveryClient(cfg.baseUrl, 'kist_fake_invalid_key', {
       authMode: 'bearer',
     });
     const badBearerRes = await badBearerClient.getEntries(spaceSlug);
     assertErrorEnvelope(badBearerRes, 401);
 
     // (c) Invalid ?access_token= key
-    const badQueryClient = createDeliveryClient(cfg.baseUrl, 'cairn_fake_invalid_key', {
+    const badQueryClient = createDeliveryClient(cfg.baseUrl, 'kist_fake_invalid_key', {
       authMode: 'query',
     });
     const badQueryRes = await badQueryClient.getEntries(spaceSlug);
@@ -182,7 +182,7 @@ describe('Tier 2 BVA & Security — 07 Delivery & Preview API', () => {
   test('T2-DELIVERY-03: Cross-space Delivery and Preview API keys are isolated (401/403)', async (t) => {
     const mtUrl = resolveMultiTenantUrl(cfg, primaryMode);
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 

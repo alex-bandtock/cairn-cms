@@ -7,7 +7,7 @@ import {
   isHydratedAsset,
   resolveImageUrl,
   type RequestContext,
-} from '../lib/cairn';
+} from '../lib/kist';
 import { getLabels } from '../lib/i18n';
 import type { OrgProfileEntry } from '../lib/types';
 
@@ -173,8 +173,8 @@ const oscrUrl = `https://www.oscr.org.uk/about-charities/search-the-register/cha
     <main id="main-content" class="container">
       {
         combinedNotice && (
-          <aside class="cairn-notice" role="status">
-            <strong>Cairn CMS Notice:</strong> {combinedNotice}
+          <aside class="kist-notice" role="status">
+            <strong>Kist CMS Notice:</strong> {combinedNotice}
           </aside>
         )
       }

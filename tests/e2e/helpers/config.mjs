@@ -1,5 +1,5 @@
 /**
- * Centralized environment configuration & repo path utilities for Cairn CMS E2E tests.
+ * Centralized environment configuration & repo path utilities for Kist CMS E2E tests.
  *
  * Strictly opaque-box: reads only standard environment variables and filesystem paths
  * outside `apps/` / `packages/` source internals.
@@ -55,47 +55,47 @@ function parseIntEnv(raw, fallback, min = 0) {
  */
 export function getConfig() {
   const env = process.env;
-  const repoRoot = path.resolve(env.CAIRN_REPO_ROOT || DEFAULT_REPO_ROOT);
+  const repoRoot = path.resolve(env.KIST_REPO_ROOT || DEFAULT_REPO_ROOT);
 
   return Object.freeze({
-    baseUrl: normalizeBaseUrl(env.CAIRN_BASE_URL || 'http://127.0.0.1:3000'),
-    multiTenantUrl: normalizeBaseUrl(env.CAIRN_MULTI_TENANT_URL || ''),
+    baseUrl: normalizeBaseUrl(env.KIST_BASE_URL || 'http://127.0.0.1:3000'),
+    multiTenantUrl: normalizeBaseUrl(env.KIST_MULTI_TENANT_URL || ''),
     webhookTestUrl: normalizeBaseUrl(
-      env.CAIRN_WEBHOOK_TEST_URL || env.CAIRN_WEBHOOK_BASE_URL || ''
+      env.KIST_WEBHOOK_TEST_URL || env.KIST_WEBHOOK_BASE_URL || ''
     ),
-    cronSecret: (env.CAIRN_CRON_SECRET || '').trim(),
-    serverLogPath: (env.CAIRN_SERVER_LOG_PATH || env.CAIRN_API_LOG_FILE || '').trim(),
-    adminEmail: (env.CAIRN_ADMIN_EMAIL || 'admin@forthpantry.org.uk').trim(),
-    adminPassword: env.CAIRN_ADMIN_PASSWORD || 'CairnTestPass123!',
-    adminName: (env.CAIRN_ADMIN_NAME || 'Forth Pantry Admin').trim(),
-    superAdminEmail: (env.CAIRN_SUPER_ADMIN_EMAIL || 'superadmin@cairn.scot').trim(),
-    superAdminPassword: env.CAIRN_SUPER_ADMIN_PASSWORD || 'CairnSuperPass123!',
-    spaceSlug: (env.CAIRN_SPACE_SLUG || 'forth-community-pantry').trim(),
-    astroUrl: normalizeBaseUrl(env.CAIRN_ASTRO_URL || 'http://127.0.0.1:4321'),
-    databaseUrl: (env.CAIRN_DATABASE_URL || '').trim(),
-    webhookHost: (env.CAIRN_WEBHOOK_HOST || '127.0.0.1').trim(),
-    webhookPort: parseIntEnv(env.CAIRN_WEBHOOK_PORT, 0, 0),
-    webhookAllowLocal: parseBool(env.CAIRN_WEBHOOK_ALLOW_LOCAL, false),
+    cronSecret: (env.KIST_CRON_SECRET || '').trim(),
+    serverLogPath: (env.KIST_SERVER_LOG_PATH || env.KIST_API_LOG_FILE || '').trim(),
+    adminEmail: (env.KIST_ADMIN_EMAIL || 'admin@forthpantry.org.uk').trim(),
+    adminPassword: env.KIST_ADMIN_PASSWORD || 'KistTestPass123!',
+    adminName: (env.KIST_ADMIN_NAME || 'Forth Pantry Admin').trim(),
+    superAdminEmail: (env.KIST_SUPER_ADMIN_EMAIL || 'superadmin@kist.scot').trim(),
+    superAdminPassword: env.KIST_SUPER_ADMIN_PASSWORD || 'KistSuperPass123!',
+    spaceSlug: (env.KIST_SPACE_SLUG || 'forth-community-pantry').trim(),
+    astroUrl: normalizeBaseUrl(env.KIST_ASTRO_URL || 'http://127.0.0.1:4321'),
+    databaseUrl: (env.KIST_DATABASE_URL || '').trim(),
+    webhookHost: (env.KIST_WEBHOOK_HOST || '127.0.0.1').trim(),
+    webhookPort: parseIntEnv(env.KIST_WEBHOOK_PORT, 0, 0),
+    webhookAllowLocal: parseBool(env.KIST_WEBHOOK_ALLOW_LOCAL, false),
     repoRoot,
-    runId: (env.CAIRN_RUN_ID || DEFAULT_RUN_ID).trim().toLowerCase(),
-    httpTimeoutMs: parseIntEnv(env.CAIRN_HTTP_TIMEOUT_MS, 15000, 500),
-    dockerImage: (env.CAIRN_DOCKER_IMAGE || 'cairn-cms:e2e-test').trim(),
+    runId: (env.KIST_RUN_ID || DEFAULT_RUN_ID).trim().toLowerCase(),
+    httpTimeoutMs: parseIntEnv(env.KIST_HTTP_TIMEOUT_MS, 15000, 500),
+    dockerImage: (env.KIST_DOCKER_IMAGE || 'kist-cms:e2e-test').trim(),
     chromeExecutable: (
-      env.CAIRN_CHROME_EXECUTABLE ||
+      env.KIST_CHROME_EXECUTABLE ||
       env.PLAYWRIGHT_EXECUTABLE_PATH ||
       env.CHROME_EXECUTABLE ||
       ''
     ).trim(),
-    expectSpa: parseBool(env.CAIRN_EXPECT_SPA, false),
-    skipCleanup: parseBool(env.CAIRN_SKIP_CLEANUP, false),
-    skipDocker: parseBool(env.CAIRN_SKIP_DOCKER, false),
-    skipAstroBuild: parseBool(env.CAIRN_SKIP_ASTRO_BUILD, false),
-    skipPlaywright: parseBool(env.CAIRN_SKIP_PLAYWRIGHT, false),
+    expectSpa: parseBool(env.KIST_EXPECT_SPA, false),
+    skipCleanup: parseBool(env.KIST_SKIP_CLEANUP, false),
+    skipDocker: parseBool(env.KIST_SKIP_DOCKER, false),
+    skipAstroBuild: parseBool(env.KIST_SKIP_ASTRO_BUILD, false),
+    skipPlaywright: parseBool(env.KIST_SKIP_PLAYWRIGHT, false),
   });
 }
 
 /**
- * Resolve path segments relative to the Cairn CMS repository root.
+ * Resolve path segments relative to the Kist CMS repository root.
  * @param {...string} segments
  * @returns {string}
  */

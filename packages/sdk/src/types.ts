@@ -1,6 +1,6 @@
-export type CairnEntryStatus = 'draft' | 'published' | 'archived';
+export type KistEntryStatus = 'draft' | 'published' | 'archived';
 
-export type CairnFieldType =
+export type KistFieldType =
   | 'short_text'
   | 'long_text'
   | 'rich_text'
@@ -14,12 +14,12 @@ export type CairnFieldType =
   | 'url_email'
   | 'json';
 
-export interface CairnSelectOption {
+export interface KistSelectOption {
   value: string;
   label: string;
 }
 
-export interface CairnFieldValidations {
+export interface KistFieldValidations {
   minLength?: number;
   maxLength?: number;
   pattern?: string;
@@ -35,7 +35,7 @@ export interface CairnFieldValidations {
   requireAltText?: boolean;
   allowedContentTypes?: string[];
   maxItems?: number;
-  options?: CairnSelectOption[];
+  options?: KistSelectOption[];
   sourceField?: string;
   kind?: 'url' | 'email' | 'either';
   maxBytes?: number;
@@ -44,19 +44,19 @@ export interface CairnFieldValidations {
   allowedNodes?: string[];
 }
 
-export interface CairnFieldDefinition {
+export interface KistFieldDefinition {
   id: string;
   name: string;
-  type: CairnFieldType;
+  type: KistFieldType;
   required: boolean;
   localized: boolean;
   unique: boolean;
   helpText?: string;
   defaultValue?: unknown;
-  validations?: CairnFieldValidations;
+  validations?: KistFieldValidations;
 }
 
-export interface CairnContentType {
+export interface KistContentType {
   id: string;
   apiId: string;
   name: string;
@@ -65,28 +65,28 @@ export interface CairnContentType {
   isSingleton: boolean;
   displayField: string | null;
   blueprintId: string | null;
-  fields: CairnFieldDefinition[];
+  fields: KistFieldDefinition[];
   createdAt: string;
   updatedAt: string;
 }
 
-export interface CairnEntryLink {
+export interface KistEntryLink {
   _type: 'entry';
   id: string;
 }
 
-export interface CairnAssetLink {
+export interface KistAssetLink {
   _type: 'asset';
   id: string;
 }
 
-export type CairnLink = CairnEntryLink | CairnAssetLink;
+export type KistLink = KistEntryLink | KistAssetLink;
 
-export interface CairnEntrySys {
+export interface KistEntrySys {
   id: string;
   contentType: string;
   slug: string | null;
-  status: CairnEntryStatus;
+  status: KistEntryStatus;
   version: number;
   locale: string;
   resolvedLocales?: Record<string, string>;
@@ -95,12 +95,12 @@ export interface CairnEntrySys {
   publishedAt: string | null;
 }
 
-export interface CairnEntry<TFields = Record<string, unknown>> {
-  sys: CairnEntrySys;
+export interface KistEntry<TFields = Record<string, unknown>> {
+  sys: KistEntrySys;
   fields: TFields;
 }
 
-export interface CairnAssetSys {
+export interface KistAssetSys {
   id: string;
   filename: string;
   mimeType: string;
@@ -111,8 +111,8 @@ export interface CairnAssetSys {
   updatedAt: string;
 }
 
-export interface CairnAsset {
-  sys: CairnAssetSys;
+export interface KistAsset {
+  sys: KistAssetSys;
   url: string;
   altText: string;
   isDecorative: boolean;
@@ -121,28 +121,28 @@ export interface CairnAsset {
   focalPoint?: { x: number; y: number } | null;
 }
 
-export interface CairnIncludes {
-  entries: Record<string, CairnEntry>;
-  assets: Record<string, CairnAsset>;
+export interface KistIncludes {
+  entries: Record<string, KistEntry>;
+  assets: Record<string, KistAsset>;
 }
 
-export interface CairnCollectionSys {
+export interface KistCollectionSys {
   type: 'Array';
   space: string;
   locale: string;
   preview: boolean;
 }
 
-export interface CairnCollectionResponse<TItem = CairnEntry> {
-  sys: CairnCollectionSys;
+export interface KistCollectionResponse<TItem = KistEntry> {
+  sys: KistCollectionSys;
   total: number;
   skip: number;
   limit: number;
   items: TItem[];
-  includes: CairnIncludes;
+  includes: KistIncludes;
 }
 
-export interface CairnAssetsResponse {
+export interface KistAssetsResponse {
   sys: {
     type: 'Array';
     space: string;
@@ -151,7 +151,7 @@ export interface CairnAssetsResponse {
   total: number;
   skip: number;
   limit: number;
-  items: CairnAsset[];
+  items: KistAsset[];
 }
 
 export interface RichTextMark {
@@ -172,9 +172,9 @@ export interface RichTextDocument {
   content?: RichTextNode[];
 }
 
-export type CairnFilterPrimitive = string | number | boolean;
+export type KistFilterPrimitive = string | number | boolean;
 
-export type CairnFilterOperator =
+export type KistFilterOperator =
   | 'eq'
   | 'ne'
   | 'gt'
@@ -184,14 +184,14 @@ export type CairnFilterOperator =
   | 'in'
   | 'contains';
 
-export type CairnFieldFilterValue =
-  | CairnFilterPrimitive
-  | readonly CairnFilterPrimitive[]
-  | (Partial<Record<Exclude<CairnFilterOperator, 'in'>, CairnFilterPrimitive>> & {
-      in?: readonly CairnFilterPrimitive[] | string;
+export type KistFieldFilterValue =
+  | KistFilterPrimitive
+  | readonly KistFilterPrimitive[]
+  | (Partial<Record<Exclude<KistFilterOperator, 'in'>, KistFilterPrimitive>> & {
+      in?: readonly KistFilterPrimitive[] | string;
     });
 
-export interface CairnClientBaseConfig {
+export interface KistClientBaseConfig {
   baseUrl: string;
   space: string;
   preview?: boolean;
@@ -201,9 +201,9 @@ export interface CairnClientBaseConfig {
   headers?: Record<string, string>;
 }
 
-export type CairnClientConfig =
-  | (CairnClientBaseConfig & { apiKey: string; accessToken?: string })
-  | (CairnClientBaseConfig & { apiKey?: string; accessToken: string });
+export type KistClientConfig =
+  | (KistClientBaseConfig & { apiKey: string; accessToken?: string })
+  | (KistClientBaseConfig & { apiKey?: string; accessToken: string });
 
 export interface GetEntriesOptions {
   contentType?: string;
@@ -212,7 +212,7 @@ export interface GetEntriesOptions {
   include?: 0 | 1 | 2;
   hydrate?: boolean;
   q?: string;
-  filters?: Record<string, CairnFieldFilterValue>;
+  filters?: Record<string, KistFieldFilterValue>;
   order?: string;
   limit?: number;
   skip?: number;
@@ -260,49 +260,49 @@ export interface RichTextRenderOptions {
   linkRel?: string;
 }
 
-export interface CairnClient {
+export interface KistClient {
   getEntries<TFields = Record<string, unknown>>(
     options?: GetEntriesOptions,
-  ): Promise<CairnCollectionResponse<CairnEntry<TFields>>>;
+  ): Promise<KistCollectionResponse<KistEntry<TFields>>>;
   getEntries<TFields = Record<string, unknown>>(
     contentType: string,
     options?: Omit<GetEntriesOptions, 'contentType'>,
-  ): Promise<CairnCollectionResponse<CairnEntry<TFields>>>;
+  ): Promise<KistCollectionResponse<KistEntry<TFields>>>;
 
   getEntry<TFields = Record<string, unknown>>(
     id: string,
     options?: GetEntryOptions,
-  ): Promise<CairnEntry<TFields> | null>;
+  ): Promise<KistEntry<TFields> | null>;
 
   getEntryBySlug<TFields = Record<string, unknown>>(
     contentType: string,
     slug: string,
     options?: GetEntryOptions,
-  ): Promise<CairnEntry<TFields> | null>;
+  ): Promise<KistEntry<TFields> | null>;
 
   getSingleton<TFields = Record<string, unknown>>(
     apiId: string,
     options?: GetEntryOptions,
-  ): Promise<CairnEntry<TFields> | null>;
+  ): Promise<KistEntry<TFields> | null>;
 
-  getContentTypes(options?: { signal?: AbortSignal }): Promise<CairnContentType[]>;
+  getContentTypes(options?: { signal?: AbortSignal }): Promise<KistContentType[]>;
 
   getContentType(
     apiId: string,
     options?: { signal?: AbortSignal },
-  ): Promise<CairnContentType | null>;
+  ): Promise<KistContentType | null>;
 
-  getAssets(options?: GetAssetsOptions): Promise<CairnAssetsResponse>;
+  getAssets(options?: GetAssetsOptions): Promise<KistAssetsResponse>;
 
   getAsset(
     assetId: string,
     options?: GetAssetOptions,
-  ): Promise<CairnAsset | null>;
+  ): Promise<KistAsset | null>;
 
   getImageUrl(
-    assetOrUrl: CairnAsset | string,
+    assetOrUrl: KistAsset | string,
     transforms?: ImageTransformOptions,
   ): string;
 
-  withPreview(previewKey?: string): CairnClient;
+  withPreview(previewKey?: string): KistClient;
 }

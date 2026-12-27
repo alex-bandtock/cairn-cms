@@ -116,7 +116,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
     expect(noCsrf.status).toBe(403);
     expect(noCsrf.data.error.code).toBe('CSRF_VALIDATION_FAILED');
 
-    // Evil Origin header fails 403 even with X-Cairn-CSRF: 1
+    // Evil Origin header fails 403 even with X-Kist-CSRF: 1
     const evilOrigin = await ctx.client.json(
       '/api/admin/spaces/forth-community-pantry',
       {
@@ -158,7 +158,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
     expect(crossOriginLogin.status).toBe(403);
     expect(crossOriginLogin.data.error.code).toBe('CSRF_VALIDATION_FAILED');
 
-    // Matching Origin without X-Cairn-CSRF succeeds
+    // Matching Origin without X-Kist-CSRF succeeds
     const validOrigin = await ctx.client.json(
       '/api/admin/spaces/forth-community-pantry',
       {
@@ -172,7 +172,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
     expect(validOrigin.data.space.name).toBe('Forth Community Pantry Edinburgh');
 
     // Capture raw cookie before logout to test DB session revocation
-    const sessionToken = ctx.client.getCookie('cairn_session');
+    const sessionToken = ctx.client.getCookie('kist_session');
     expect(sessionToken).toBeTruthy();
 
     const logoutRes = await ctx.client.json('/api/auth/logout', {
@@ -182,7 +182,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
 
     // Replaying revoked cookie must return 401
     const replayRes = await ctx.client.json('/api/auth/me', {
-      headers: { cookie: `cairn_session=${sessionToken}` },
+      headers: { cookie: `kist_session=${sessionToken}` },
       sendCookies: false,
     });
     expect(replayRes.status).toBe(401);
@@ -255,7 +255,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
     });
     expect(verifyRes.status).toBe(200);
     expect(verifyRes.data.user.email).toBe('catriona@forthpantry.org.uk');
-    expect(guest.getCookie('cairn_session')).toBeTruthy();
+    expect(guest.getCookie('kist_session')).toBeTruthy();
 
     // Replaying same token must fail 401
     const replay = await guest.json('/api/auth/magic-link/verify', {
@@ -347,11 +347,11 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
 
       // Verify state cookie is bound to initiating browser with strict attributes
       const startSetCookie = startRes.headers.get('set-cookie') ?? '';
-      expect(startSetCookie).toContain(`cairn_oauth_state=${state}`);
+      expect(startSetCookie).toContain(`kist_oauth_state=${state}`);
       expect(startSetCookie).toContain('HttpOnly');
       expect(startSetCookie).toContain('SameSite=Lax');
       expect(startSetCookie).toContain('Path=/api/auth/google/callback');
-      expect(guest.getCookie('cairn_oauth_state')).toBe(state);
+      expect(guest.getCookie('kist_oauth_state')).toBe(state);
 
       const storedStates = await oauthCtx.db
         .select()
@@ -377,7 +377,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
         {
           headers: {
             accept: 'application/json',
-            cookie: 'cairn_oauth_state=wrong-state-value',
+            cookie: 'kist_oauth_state=wrong-state-value',
           },
           sendCookies: false,
         },
@@ -386,15 +386,15 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
       expect(mismatchedCookieCb.data.error.code).toBe('OAUTH_INVALID_STATE');
       expect(exchangedVerifiers).toHaveLength(0);
 
-      // Complete callback from initiating browser (carries cairn_oauth_state cookie)
+      // Complete callback from initiating browser (carries kist_oauth_state cookie)
       const cbRes = await guest.request(
         `/api/auth/google/callback?code=auth-code-1&state=${encodeURIComponent(state)}`,
       );
       expect(cbRes.status).toBe(302);
       expect(cbRes.headers.get('location')).toBe('/');
-      expect(guest.getCookie('cairn_session')).toBeTruthy();
+      expect(guest.getCookie('kist_session')).toBeTruthy();
       // State cookie cleared after callback
-      expect(guest.getCookie('cairn_oauth_state')).toBeUndefined();
+      expect(guest.getCookie('kist_oauth_state')).toBeUndefined();
       expect(exchangedVerifiers).toEqual([storedStates[0]!.codeVerifier]);
 
       // Verify oauth_accounts linked
@@ -408,7 +408,7 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
         {
           headers: {
             accept: 'application/json',
-            cookie: `cairn_oauth_state=${state}`,
+            cookie: `kist_oauth_state=${state}`,
           },
           sendCookies: false,
         },

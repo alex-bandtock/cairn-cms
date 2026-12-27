@@ -1,10 +1,10 @@
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
-import { hasCapability, type Capability } from '@cairn-cms/shared';
+import { hasCapability, type Capability } from '@kist-cms/shared';
 import { apiFetch, setUnauthorizedListener } from '../lib/api';
 import { isSpaceReadOnly } from '../lib/rbac-ui';
 import type { AuthStatusResponse, AuthUserDTO, UserSpaceDTO } from '../lib/types';
 
-const ACTIVE_SPACE_STORAGE_KEY = 'cairn:activeSpaceSlug';
+const ACTIVE_SPACE_STORAGE_KEY = 'kist:activeSpaceSlug';
 
 export interface AuthContextValue {
   loading: boolean;
@@ -112,7 +112,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         if (!mountedRef.current || authEpochRef.current !== epoch) {
           return null;
         }
-        setError(err instanceof Error ? err.message : 'Unable to reach Cairn API.');
+        setError(err instanceof Error ? err.message : 'Unable to reach Kist API.');
         return null;
       } finally {
         if (mountedRef.current && authEpochRef.current === epoch) {

@@ -1,11 +1,11 @@
 {
-  "name": "@cairn-cms/cli",
+  "name": "@kist-cms/cli",
   "version": "0.1.0",
-  "description": "Zero-dependency CLI for Cairn CMS (typegen and project scaffolding)",
+  "description": "Zero-dependency CLI for Kist CMS (typegen and project scaffolding)",
   "license": "MIT",
   "type": "module",
   "bin": {
-    "cairn": "./dist/cli.js"
+    "kist": "./dist/cli.js"
   },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -26,7 +26,7 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "devDependencies": {
-    "@cairn-cms/sdk": "workspace:*",
+    "@kist-cms/sdk": "workspace:*",
     "@types/node": "^22.20.8",
     "typescript": "^5.9.3",
     "vitest": "^3.2.7"

@@ -26,7 +26,7 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
   it('auto-bootstraps default space in single-tenant mode and blocks multi-tenant routes with 403', async () => {
     ctx = await createTestContext({
       envOverrides: {
-        CAIRN_MODE: 'single-tenant',
+        KIST_MODE: 'single-tenant',
         DEFAULT_SPACE_SLUG: 'forth-community-pantry',
         DEFAULT_SPACE_NAME: 'Forth Community Pantry',
         ADMIN_EMAIL: 'admin@forthpantry.org.uk',
@@ -75,7 +75,7 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
 
   it('supports multi-tenant charity onboarding, OSCR/CCEW/CCNI validation, honeypot, approval, invites, RBAC & IDOR isolation', async () => {
     ctx = await createTestContext({
-      envOverrides: { CAIRN_MODE: 'multi-tenant' },
+      envOverrides: { KIST_MODE: 'multi-tenant' },
     });
     await resetDatabase(ctx.pool);
 
@@ -85,7 +85,7 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
       method: 'POST',
       json: {
         name: 'Alex Bandtock',
-        email: 'alex@cairn.scot',
+        email: 'alex@kist.scot',
         password: 'SuperAdminPassword2026!',
       },
     });
@@ -347,7 +347,7 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
 
   it('enforces entry, storage, and monthly API request quotas accurately', async () => {
     ctx = await createTestContext({
-      envOverrides: { CAIRN_MODE: 'single-tenant' },
+      envOverrides: { KIST_MODE: 'single-tenant' },
     });
     await resetDatabase(ctx.pool);
 
@@ -417,7 +417,7 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
 
   it('prevents sole-admin self-demotion via shareable invite and serializes concurrent dual-admin demotion/removal', async () => {
     ctx = await createTestContext({
-      envOverrides: { CAIRN_MODE: 'single-tenant' },
+      envOverrides: { KIST_MODE: 'single-tenant' },
     });
     await resetDatabase(ctx.pool);
 

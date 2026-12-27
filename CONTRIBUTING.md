@@ -1,4 +1,4 @@
-# Contributing to Cairn CMS
+# Contributing to Kist CMS
 
 Thank you for helping make open-source publishing calmer, more accessible, and more affordable for UK charities!
 
@@ -16,12 +16,12 @@ Thank you for helping make open-source publishing calmer, more accessible, and m
 
 | Path | Package | Description |
 |---|---|---|
-| `packages/shared` | `@cairn-cms/shared` | Shared Zod schemas, 12 field types, 7 UK Charity Blueprints, RBAC matrix, validators |
-| `packages/sdk` | `@cairn-cms/sdk` | Zero-runtime-dependency ESM + CJS + `.d.ts` SDK (`createCairnClient`, `renderRichTextToHtml`, `getImageUrl`) |
-| `packages/cli` | `@cairn-cms/cli` | Zero-runtime-dependency CLI (`cairn init`, `cairn typegen`) |
-| `apps/api` | `@cairn-cms/api` | Hono HTTP server, Drizzle ORM (PostgreSQL 16), `sharp` transforms, lean native-HTTP GCS/S3/local storage adapters |
-| `apps/studio` | `@cairn-cms/studio` | React 18 + Vite 6 + Vanilla CSS + TipTap v2 Admin Studio SPA |
-| `examples/charity-starter` | `@cairn-cms/charity-starter` | Astro 5 SSR (`@astrojs/node`) demo site for Forth Community Pantry (`SC049812`) |
+| `packages/shared` | `@kist-cms/shared` | Shared Zod schemas, 12 field types, 7 UK Charity Blueprints, RBAC matrix, validators |
+| `packages/sdk` | `@kist-cms/sdk` | Zero-runtime-dependency ESM + CJS + `.d.ts` SDK (`createKistClient`, `renderRichTextToHtml`, `getImageUrl`) |
+| `packages/cli` | `@kist-cms/cli` | Zero-runtime-dependency CLI (`kist init`, `kist typegen`) |
+| `apps/api` | `@kist-cms/api` | Hono HTTP server, Drizzle ORM (PostgreSQL 16), `sharp` transforms, lean native-HTTP GCS/S3/local storage adapters |
+| `apps/studio` | `@kist-cms/studio` | React 18 + Vite 6 + Vanilla CSS + TipTap v2 Admin Studio SPA |
+| `examples/charity-starter` | `@kist-cms/charity-starter` | Astro 5 SSR (`@astrojs/node`) demo site for Forth Community Pantry (`SC049812`) |
 | `deploy/` | — | Docker Compose + Caddy + backup (`deploy/docker`), VPS bootstrap (`deploy/scripts`), GCP Cloud Run script + Terraform (`deploy/gcp`) |
 
 ---
@@ -34,7 +34,7 @@ pnpm install
 pnpm db:up          # Starts local PostgreSQL 16 (docker-compose.dev.yml)
 pnpm db:migrate     # Applies Drizzle SQL migrations
 pnpm db:seed        # Optional: seeds Forth Community Pantry (SC049812)
-pnpm dev            # Runs @cairn-cms/api (:3000) and @cairn-cms/studio (:5173)
+pnpm dev            # Runs @kist-cms/api (:3000) and @kist-cms/studio (:5173)
 ```
 
 ### Database Schema Changes
@@ -52,7 +52,7 @@ pnpm dev            # Runs @cairn-cms/api (:3000) and @cairn-cms/studio (:5173)
 
 ## Building, Typechecking & Testing
 
-Because `@cairn-cms/shared` and `@cairn-cms/sdk` publish TypeScript declarations to `./dist/index.d.ts` and live SDK/CLI tests spawn the compiled server (`apps/api/dist`), **always run `build` before `typecheck` and `test` on a clean checkout**:
+Because `@kist-cms/shared` and `@kist-cms/sdk` publish TypeScript declarations to `./dist/index.d.ts` and live SDK/CLI tests spawn the compiled server (`apps/api/dist`), **always run `build` before `typecheck` and `test` on a clean checkout**:
 
 ```bash
 pnpm db:up
@@ -62,15 +62,15 @@ pnpm build && pnpm typecheck && pnpm test
 ### How Each Test Suite Works
 - **`packages/shared`:** Pure Vitest unit tests (no database needed).
 - **`apps/studio`:** Vitest + `jsdom` component and accessibility tests (no database needed).
-- **`apps/api`:** Integration tests against real PostgreSQL 16 using `TEST_DATABASE_URL` (defaults to `postgresql://cairn:cairn@127.0.0.1:5432/cairn_test`; database name must contain `test` to protect dev databases).
-- **`packages/sdk` & `packages/cli`:** Unit tests plus live PostgreSQL 16 tests that spin up temporary `cairn_test_*` databases, seed Forth Community Pantry, run the compiled API, and verify `cairn typegen` output with `tsc --noEmit --strict`.
+- **`apps/api`:** Integration tests against real PostgreSQL 16 using `TEST_DATABASE_URL` (defaults to `postgresql://kist:kist@127.0.0.1:5432/kist_test`; database name must contain `test` to protect dev databases).
+- **`packages/sdk` & `packages/cli`:** Unit tests plus live PostgreSQL 16 tests that spin up temporary `kist_test_*` databases, seed Forth Community Pantry, run the compiled API, and verify `kist typegen` output with `tsc --noEmit --strict`.
 
 ---
 
 ## Engineering Standards
 
 ### Dependency & Container Discipline
-- Keep **`@cairn-cms/sdk`** and **`@cairn-cms/cli`** at **zero runtime dependencies**.
+- Keep **`@kist-cms/sdk`** and **`@kist-cms/cli`** at **zero runtime dependencies**.
 - Keep **`apps/api`** lean — storage adapters (`gcs`, `s3`) use native Node 22 `fetch` and `node:crypto` rather than heavy cloud SDKs so the `node:22-alpine` single-container image stays under **220 MiB**.
 - Maintain strict TypeScript (`tsconfig.base.json`) with no `any` leaks on public interfaces.
 
@@ -80,7 +80,7 @@ pnpm build && pnpm typecheck && pnpm test
 - Preserve WCAG alt-text prompts, decorative toggles, and publish-time alt-text verification.
 
 ### Security Invariants
-- Never weaken CSRF protection on `/api/admin/*` (`Origin`/`Referer` allowlist or `X-Cairn-CSRF: 1`).
+- Never weaken CSRF protection on `/api/admin/*` (`Origin`/`Referer` allowlist or `X-Kist-CSRF: 1`).
 - Keep `WEBHOOK_ALLOW_PRIVATE_URLS=false` by default (SSRF protection against loopback, RFC1918, link-local, and `169.254.169.254` metadata endpoints).
 - Preserve strict allowlist HTML escaping and URL protocol checks in `renderRichTextToHtml()`.
 - Preserve constant-time comparisons (`crypto.timingSafeEqual`) for passwords, tokens, and `CRON_SECRET`.

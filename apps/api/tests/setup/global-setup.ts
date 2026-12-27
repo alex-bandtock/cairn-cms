@@ -2,7 +2,7 @@ import { Client, Pool } from 'pg';
 import { runMigrations } from '../../src/db/migrate.js';
 
 export const DEFAULT_TEST_DB_URL =
-  'postgresql://cairn:cairn@127.0.0.1:5432/cairn_test';
+  'postgresql://kist:kist@127.0.0.1:5432/kist_test';
 
 export default async function globalSetup() {
   const testDbUrl = process.env.TEST_DATABASE_URL ?? DEFAULT_TEST_DB_URL;

@@ -1,4 +1,4 @@
-import { FIELD_TYPES } from '@cairn-cms/shared';
+import { FIELD_TYPES } from '@kist-cms/shared';
 
 export function buildOpenApiSpec(options: {
   appUrl: string;
@@ -93,10 +93,10 @@ export function buildOpenApiSpec(options: {
   return {
     openapi: '3.1.0',
     info: {
-      title: 'Cairn CMS Delivery & Preview API',
+      title: 'Kist CMS Delivery & Preview API',
       version,
       description:
-        'Headless REST Delivery and Preview API for Cairn CMS — designed for Edinburgh & UK charities with localization (en-GB, gd, cy), WCAG alt-text metadata, and on-the-fly WebP/AVIF media transforms.',
+        'Headless REST Delivery and Preview API for Kist CMS — designed for Edinburgh & UK charities with localization (en-GB, gd, cy), WCAG alt-text metadata, and on-the-fly WebP/AVIF media transforms.',
       license: {
         name: 'MIT',
         identifier: 'MIT',
@@ -105,7 +105,7 @@ export function buildOpenApiSpec(options: {
     servers: [
       {
         url: appUrl.replace(/\/+$/, ''),
-        description: 'Cairn CMS Server',
+        description: 'Kist CMS Server',
       },
     ],
     security: [{ bearerAuth: [] }, { accessTokenQuery: [] }],

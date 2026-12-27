@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Progressive E2E tier runner CLI for Cairn CMS (`tests/e2e/`).
+ * Progressive E2E tier runner CLI for Kist CMS (`tests/e2e/`).
  *
  * Usage:
  *   node tests/e2e/run-tier.mjs --tier=1|2|3|4|all [--file=<substr>] [--grep=<regex>]
@@ -17,7 +17,7 @@ const VALID_TIERS = new Set(['1', '2', '3', '4']);
 const VALID_REPORTERS = new Set(['spec', 'tap', 'dot', 'junit']);
 
 function printHelp() {
-  console.log(`Cairn CMS E2E Progressive Tier Runner
+  console.log(`Kist CMS E2E Progressive Tier Runner
 
 Usage:
   node tests/e2e/run-tier.mjs [options]
@@ -210,23 +210,23 @@ function main() {
   const logBanner =
     opts.reporter === 'junit' || opts.reporter === 'tap' ? console.error : console.log;
 
-  logBanner('=== Cairn CMS Opaque-Box E2E Runner ===');
+  logBanner('=== Kist CMS Opaque-Box E2E Runner ===');
   logBanner(`Tiers:         ${tiers.map((t) => `tier${t}`).join(', ')}`);
   logBanner(`Matched files: ${files.length}`);
   logBanner(`Concurrency:   ${opts.concurrency}`);
   logBanner(`Reporter:      ${opts.reporter}`);
   logBanner(`Timeout:       ${effectiveTimeout}ms`);
-  logBanner(`Base URL:      ${process.env.CAIRN_BASE_URL || 'http://127.0.0.1:3000'}`);
-  if (process.env.CAIRN_MULTI_TENANT_URL) {
-    logBanner(`Multi-Tenant:  ${process.env.CAIRN_MULTI_TENANT_URL}`);
+  logBanner(`Base URL:      ${process.env.KIST_BASE_URL || 'http://127.0.0.1:3000'}`);
+  if (process.env.KIST_MULTI_TENANT_URL) {
+    logBanner(`Multi-Tenant:  ${process.env.KIST_MULTI_TENANT_URL}`);
   }
-  if (process.env.CAIRN_WEBHOOK_TEST_URL || process.env.CAIRN_WEBHOOK_BASE_URL) {
+  if (process.env.KIST_WEBHOOK_TEST_URL || process.env.KIST_WEBHOOK_BASE_URL) {
     logBanner(
-      `Webhook URL:   ${process.env.CAIRN_WEBHOOK_TEST_URL || process.env.CAIRN_WEBHOOK_BASE_URL}`
+      `Webhook URL:   ${process.env.KIST_WEBHOOK_TEST_URL || process.env.KIST_WEBHOOK_BASE_URL}`
     );
   }
   if (tiers.includes('4')) {
-    logBanner(`Astro URL:     ${process.env.CAIRN_ASTRO_URL || 'http://127.0.0.1:4321'}`);
+    logBanner(`Astro URL:     ${process.env.KIST_ASTRO_URL || 'http://127.0.0.1:4321'}`);
   }
   logBanner('=======================================');
 

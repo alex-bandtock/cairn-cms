@@ -284,7 +284,7 @@ describe('Tier 2 BVA & Security — 05 Entries, Workflow, WCAG & i18n', () => {
     assertErrorEnvelope(wrongBearer, 401);
 
     const wrongHeader = await anon.post('/api/internal/cron/publish-scheduled', {
-      headers: { 'X-Cairn-Cron-Secret': 'wrong_secret_e2e_invalid' },
+      headers: { 'X-Kist-Cron-Secret': 'wrong_secret_e2e_invalid' },
     });
     assertErrorEnvelope(wrongHeader, 401);
 

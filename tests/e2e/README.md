@@ -1,6 +1,6 @@
-# Cairn CMS — Independent Opaque-Box E2E Test Suite (`tests/e2e/`)
+# Kist CMS — Independent Opaque-Box E2E Test Suite (`tests/e2e/`)
 
-Standalone Node 22 ESM (`node:test`) opaque-box end-to-end test suite for Cairn CMS covering Tiers 1–4 (`174` tests total across `26` test files: Tier 1: `66`, Tier 2: `62`, Tier 3: `23`, Tier 4: `23`).
+Standalone Node 22 ESM (`node:test`) opaque-box end-to-end test suite for Kist CMS covering Tiers 1–4 (`174` tests total across `26` test files: Tier 1: `66`, Tier 2: `62`, Tier 3: `23`, Tier 4: `23`).
 
 - **Zero internal imports:** Never imports from `apps/`, `packages/*/src`, Drizzle schemas, or database drivers. Interacts strictly via HTTP `fetch`, dynamic runtime loading of built `packages/sdk/dist`, spawning built `packages/cli/dist`, `docker`, `bash`, and `playwright-core`.
 - **Zero monorepo disruption:** Lives outside root `pnpm-workspace.yaml` globs (`apps/*`, `packages/*`, `examples/*`). Tiers 1–3 and static verification require zero npm installs; Tier 4 Playwright browser tests only need `pnpm --dir tests/e2e install` (using preinstalled Chromium/Chrome without browser downloads).
@@ -68,28 +68,28 @@ To avoid SSRF/tenancy conflicts, the suite supports three isolated server target
 
 | Variable | Default | Purpose |
 |----------|---------|---------|
-| `CAIRN_BASE_URL` | `http://127.0.0.1:3000` | Primary single-tenant instance (`WEBHOOK_ALLOW_PRIVATE_URLS=false` for SSRF tests) |
-| `CAIRN_MULTI_TENANT_URL` | `""` | Dedicated `CAIRN_MODE=multi-tenant` instance (falls back to `CAIRN_BASE_URL` if it reports `mode === "multi-tenant"`) |
-| `CAIRN_WEBHOOK_TEST_URL` (alias: `CAIRN_WEBHOOK_BASE_URL`) | `""` | Dedicated instance started with `WEBHOOK_ALLOW_PRIVATE_URLS=true` for live local `127.0.0.1` HMAC webhook delivery & redirect-trap tests |
-| `CAIRN_CRON_SECRET` | `""` | Matches server `CRON_SECRET` for `POST /api/internal/cron/publish-scheduled` |
-| `CAIRN_SERVER_LOG_PATH` (alias: `CAIRN_API_LOG_FILE`) | `""` | Optional server stdout log file (`EMAIL_DRIVER=console`) for opaque-box magic-link token capture |
-| `CAIRN_ADMIN_EMAIL` | `admin@forthpantry.org.uk` | Primary admin email |
-| `CAIRN_ADMIN_PASSWORD` | `CairnTestPass123!` | Primary admin password |
-| `CAIRN_ADMIN_NAME` | `Forth Pantry Admin` | Primary admin display name |
-| `CAIRN_SUPER_ADMIN_EMAIL` | `superadmin@cairn.scot` | Multi-tenant super-admin email |
-| `CAIRN_SUPER_ADMIN_PASSWORD` | `CairnSuperPass123!` | Multi-tenant super-admin password |
-| `CAIRN_SPACE_SLUG` | `forth-community-pantry` | Default/seeded charity space slug |
-| `CAIRN_ASTRO_URL` | `http://127.0.0.1:4321` | Live Astro Charity Starter SSR URL |
-| `CAIRN_DATABASE_URL` | `""` | Optional PG URL forwarded only to Tier 4 Docker runs (never queried directly) |
-| `CAIRN_WEBHOOK_HOST` / `CAIRN_WEBHOOK_PORT` | `127.0.0.1` / `0` | Local webhook receiver bind address and port (`0` = OS ephemeral port) |
-| `CAIRN_WEBHOOK_ALLOW_LOCAL` | `false` | Explicitly marks `CAIRN_BASE_URL` as allowing local webhook URLs |
-| `CAIRN_REPO_ROOT` | auto-resolved | Absolute path to the repository root |
-| `CAIRN_RUN_ID` | auto-generated | Unique run identifier for test resource isolation |
-| `CAIRN_HTTP_TIMEOUT_MS` | `15000` | Per-request HTTP timeout in milliseconds |
-| `CAIRN_DOCKER_IMAGE` | `cairn-cms:e2e-test` | Docker image tag built and tested in Tier 4 |
-| `CAIRN_CHROME_EXECUTABLE` (alias: `PLAYWRIGHT_EXECUTABLE_PATH`) | auto-detected | Explicit Chromium/Chrome binary path override |
-| `CAIRN_EXPECT_SPA` | `false` | Set `true` when Admin Studio SPA is mounted to strictly assert `200 text/html` fallback |
-| `CAIRN_SKIP_CLEANUP` | `false` | Set `true` to retain test-created resources for debugging |
+| `KIST_BASE_URL` | `http://127.0.0.1:3000` | Primary single-tenant instance (`WEBHOOK_ALLOW_PRIVATE_URLS=false` for SSRF tests) |
+| `KIST_MULTI_TENANT_URL` | `""` | Dedicated `KIST_MODE=multi-tenant` instance (falls back to `KIST_BASE_URL` if it reports `mode === "multi-tenant"`) |
+| `KIST_WEBHOOK_TEST_URL` (alias: `KIST_WEBHOOK_BASE_URL`) | `""` | Dedicated instance started with `WEBHOOK_ALLOW_PRIVATE_URLS=true` for live local `127.0.0.1` HMAC webhook delivery & redirect-trap tests |
+| `KIST_CRON_SECRET` | `""` | Matches server `CRON_SECRET` for `POST /api/internal/cron/publish-scheduled` |
+| `KIST_SERVER_LOG_PATH` (alias: `KIST_API_LOG_FILE`) | `""` | Optional server stdout log file (`EMAIL_DRIVER=console`) for opaque-box magic-link token capture |
+| `KIST_ADMIN_EMAIL` | `admin@forthpantry.org.uk` | Primary admin email |
+| `KIST_ADMIN_PASSWORD` | `KistTestPass123!` | Primary admin password |
+| `KIST_ADMIN_NAME` | `Forth Pantry Admin` | Primary admin display name |
+| `KIST_SUPER_ADMIN_EMAIL` | `superadmin@kist.scot` | Multi-tenant super-admin email |
+| `KIST_SUPER_ADMIN_PASSWORD` | `KistSuperPass123!` | Multi-tenant super-admin password |
+| `KIST_SPACE_SLUG` | `forth-community-pantry` | Default/seeded charity space slug |
+| `KIST_ASTRO_URL` | `http://127.0.0.1:4321` | Live Astro Charity Starter SSR URL |
+| `KIST_DATABASE_URL` | `""` | Optional PG URL forwarded only to Tier 4 Docker runs (never queried directly) |
+| `KIST_WEBHOOK_HOST` / `KIST_WEBHOOK_PORT` | `127.0.0.1` / `0` | Local webhook receiver bind address and port (`0` = OS ephemeral port) |
+| `KIST_WEBHOOK_ALLOW_LOCAL` | `false` | Explicitly marks `KIST_BASE_URL` as allowing local webhook URLs |
+| `KIST_REPO_ROOT` | auto-resolved | Absolute path to the repository root |
+| `KIST_RUN_ID` | auto-generated | Unique run identifier for test resource isolation |
+| `KIST_HTTP_TIMEOUT_MS` | `15000` | Per-request HTTP timeout in milliseconds |
+| `KIST_DOCKER_IMAGE` | `kist-cms:e2e-test` | Docker image tag built and tested in Tier 4 |
+| `KIST_CHROME_EXECUTABLE` (alias: `PLAYWRIGHT_EXECUTABLE_PATH`) | auto-detected | Explicit Chromium/Chrome binary path override |
+| `KIST_EXPECT_SPA` | `false` | Set `true` when Admin Studio SPA is mounted to strictly assert `200 text/html` fallback |
+| `KIST_SKIP_CLEANUP` | `false` | Set `true` to retain test-created resources for debugging |
 
 ---
 

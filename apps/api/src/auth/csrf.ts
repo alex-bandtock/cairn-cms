@@ -116,7 +116,7 @@ export function assertCsrfValid(c: Context, env: Env): void {
     }
   }
 
-  if (c.req.header('x-cairn-csrf') === '1') {
+  if (c.req.header('x-kist-csrf') === '1') {
     return;
   }
 
@@ -140,7 +140,7 @@ export function assertCsrfValid(c: Context, env: Env): void {
   throw new AppError(
     403,
     'CSRF_VALIDATION_FAILED',
-    'Missing or invalid CSRF header (X-Cairn-CSRF: 1) or Origin/Referer',
+    'Missing or invalid CSRF header (X-Kist-CSRF: 1) or Origin/Referer',
   );
 }
 

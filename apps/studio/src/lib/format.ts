@@ -1,4 +1,4 @@
-import type { FieldType } from '@cairn-cms/shared';
+import type { FieldType } from '@kist-cms/shared';
 
 export const FIELD_TYPE_LABELS: Record<FieldType, string> = {
   short_text: 'Short Text',
@@ -137,9 +137,9 @@ export function isSafeRedirectPath(raw: string | null | undefined): string {
     return '/';
   }
   try {
-    const parsed = new URL(trimmed, 'http://cairn.local');
+    const parsed = new URL(trimmed, 'http://kist.local');
     if (
-      parsed.origin !== 'http://cairn.local' ||
+      parsed.origin !== 'http://kist.local' ||
       !parsed.pathname.startsWith('/') ||
       parsed.pathname.startsWith('//')
     ) {

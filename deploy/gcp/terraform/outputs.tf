@@ -1,11 +1,11 @@
 output "service_url" {
   description = "Live HTTPS URL of the Cloud Run service. Set var.app_url to this value (or your custom domain) after the first apply."
-  value       = google_cloud_run_v2_service.cairn.uri
+  value       = google_cloud_run_v2_service.kist.uri
 }
 
 output "setup_url" {
   description = "First-run Admin Studio setup wizard URL."
-  value       = "${google_cloud_run_v2_service.cairn.uri}/setup"
+  value       = "${google_cloud_run_v2_service.kist.uri}/setup"
 }
 
 output "media_bucket_name" {
@@ -15,7 +15,7 @@ output "media_bucket_name" {
 
 output "artifact_registry_repo" {
   description = "Artifact Registry Docker repository URI."
-  value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.cairn.repository_id}"
+  value       = "${var.region}-docker.pkg.dev/${var.project_id}/${google_artifact_registry_repository.kist.repository_id}"
 }
 
 output "cloud_sql_connection_name" {
@@ -25,7 +25,7 @@ output "cloud_sql_connection_name" {
 
 output "service_account_email" {
   description = "Least-privilege Cloud Run runtime service account email."
-  value       = google_service_account.cairn_run.email
+  value       = google_service_account.kist_run.email
 }
 
 output "scheduler_job_name" {

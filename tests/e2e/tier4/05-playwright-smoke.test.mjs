@@ -4,12 +4,12 @@
  * Strictly opaque-box browser verification using `launchPlaywrightBrowser()` &
  * `attachPageErrorCollectors(page)` with resilient semantic ARIA/role/label/text/`dialog[open]`
  * locators and ZERO console/page/5xx error tolerance:
- *   - Admin Studio (`CAIRN_BASE_URL`):
+ *   - Admin Studio (`KIST_BASE_URL`):
  *       Auth (`/login` or `/setup`), Dashboard KPIs & warm Scottish editorial CSS palette,
  *       Content Types / Blueprints `<dialog>` open + Escape close, Entries search + editor +
  *       native `<dialog>` Escape + save/publish, Media Library WCAG alt-text controls,
  *       Integrate Hub API keys/webhooks/snippets.
- *   - Astro Charity Starter (`CAIRN_ASTRO_URL`):
+ *   - Astro Charity Starter (`KIST_ASTRO_URL`):
  *       Forth Community Pantry (`SC049812`) visible content, landmarks, every `<img>` loaded
  *       (`complete === true && naturalWidth > 0`) with `fm=webp`, `en-GB`/`gd` toggle,
  *       and `?preview=1` visible draft banner.
@@ -108,7 +108,7 @@ async function waitForMainReady(page, timeout = 10000) {
 
 describe(
   'Tier 4 — Pillar 5: Headless Playwright Smoke (Admin Studio & Astro Charity Starter)',
-  { skip: cfg.skipPlaywright ? 'Skipped via CAIRN_SKIP_PLAYWRIGHT=1' : false },
+  { skip: cfg.skipPlaywright ? 'Skipped via KIST_SKIP_PLAYWRIGHT=1' : false },
   () => {
     let browser = null;
     let studioContext = null;
@@ -143,13 +143,13 @@ describe(
         (!urlPath.includes('/login') &&
           ((await isVisibleSoon(
             studioPage.getByRole('heading', {
-              name: /initial setup|create.*admin|set up cairn|first admin/i,
+              name: /initial setup|create.*admin|set up kist|first admin/i,
             }),
             1500
           )) ||
             (await isVisibleSoon(
               studioPage.getByRole('button', {
-                name: /create.*admin|complete setup|set up cairn/i,
+                name: /create.*admin|complete setup|set up kist/i,
               }),
               1000
             ))));
@@ -185,8 +185,8 @@ describe(
 
       const title = await studioPage.title();
       assert.ok(
-        title.trim().length > 0 && /cairn/i.test(title),
-        `Expected Admin Studio document.title to mention Cairn, got '${title}'`
+        title.trim().length > 0 && /kist/i.test(title),
+        `Expected Admin Studio document.title to mention Kist, got '${title}'`
       );
 
       // Verify Dashboard renders numeric KPI / summary metrics (not just a blank heading)

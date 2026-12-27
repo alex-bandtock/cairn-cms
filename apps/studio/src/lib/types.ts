@@ -6,7 +6,7 @@ import type {
   FieldDefinition,
   SpaceRole,
   WebhookEvent,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 
 export interface AuthUserDTO {
   id: string;

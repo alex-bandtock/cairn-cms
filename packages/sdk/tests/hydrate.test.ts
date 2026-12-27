@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { hydrateIncludes } from '../src/hydrate.js';
-import type { CairnAsset, CairnEntry, CairnIncludes } from '../src/types.js';
+import type { KistAsset, KistEntry, KistIncludes } from '../src/types.js';
 
-function makeAsset(id: string): CairnAsset {
+function makeAsset(id: string): KistAsset {
   return {
     sys: {
       id,
@@ -23,7 +23,7 @@ function makeAsset(id: string): CairnAsset {
   };
 }
 
-function makeEntry(id: string, contentType: string, fields: Record<string, unknown>): CairnEntry {
+function makeEntry(id: string, contentType: string, fields: Record<string, unknown>): KistEntry {
   return {
     sys: {
       id,
@@ -52,22 +52,22 @@ describe('hydrateIncludes', () => {
       author: { _type: 'entry', id: 'author-1' },
       gallery: [{ _type: 'asset', id: 'asset-photo' }],
     });
-    const includes: CairnIncludes = {
+    const includes: KistIncludes = {
       entries: { 'author-1': author },
       assets: { 'asset-photo': photo },
     };
 
     const depth1 = hydrateIncludes(story, includes, 1);
-    expect((depth1.fields.author as CairnEntry).fields.fullName).toBe('Morag MacLeod');
+    expect((depth1.fields.author as KistEntry).fields.fullName).toBe('Morag MacLeod');
     // At depth 1, nested photo inside author stays a link stub
-    expect((depth1.fields.author as CairnEntry).fields.photo).toEqual({
+    expect((depth1.fields.author as KistEntry).fields.photo).toEqual({
       _type: 'asset',
       id: 'asset-photo',
     });
-    expect(((depth1.fields.gallery as CairnAsset[])[0]).url).toBe(photo.url);
+    expect(((depth1.fields.gallery as KistAsset[])[0]).url).toBe(photo.url);
 
     const depth2 = hydrateIncludes(story, includes, 2);
-    expect(((depth2.fields.author as CairnEntry).fields.photo as CairnAsset).altText).toBe(
+    expect(((depth2.fields.author as KistEntry).fields.photo as KistAsset).altText).toBe(
       'Alt for asset-photo',
     );
 
@@ -80,7 +80,7 @@ describe('hydrateIncludes', () => {
     const story = makeEntry('story-1', 'news_story', {
       author: { _type: 'entry', id: 'author-1' },
     });
-    const includes: CairnIncludes = {
+    const includes: KistIncludes = {
       entries: { 'author-1': makeEntry('author-1', 'team_member', { fullName: 'Morag' }) },
       assets: {},
     };
@@ -95,14 +95,14 @@ describe('hydrateIncludes', () => {
       author: { _type: 'entry', id: 'member-1' },
       reviewer: { _type: 'entry', id: 'member-1' },
     });
-    const includes: CairnIncludes = {
+    const includes: KistIncludes = {
       entries: { 'member-1': sharedAuthor },
       assets: {},
     };
 
     const hydrated = hydrateIncludes(entry, includes, 2);
-    expect((hydrated.fields.author as CairnEntry).fields.fullName).toBe('Callum Fraser');
-    expect((hydrated.fields.reviewer as CairnEntry).fields.fullName).toBe('Callum Fraser');
+    expect((hydrated.fields.author as KistEntry).fields.fullName).toBe('Callum Fraser');
+    expect((hydrated.fields.reviewer as KistEntry).fields.fullName).toBe('Callum Fraser');
     // Cloned independently
     expect(hydrated.fields.author).not.toBe(hydrated.fields.reviewer);
   });
@@ -117,7 +117,7 @@ describe('hydrateIncludes', () => {
       title: 'B',
       partner: { _type: 'entry', id: 'entry-a' },
     });
-    const includes: CairnIncludes = {
+    const includes: KistIncludes = {
       entries: { 'entry-a': entryA, 'entry-b': entryB },
       assets: {},
     };
@@ -126,7 +126,7 @@ describe('hydrateIncludes', () => {
     // Self-reference stays stubbed because 'entry-a' is already an ancestor
     expect(hydrated.fields.selfRef).toEqual({ _type: 'entry', id: 'entry-a' });
     // Mutual cycle: A -> B resolves, then B -> A stays stubbed
-    const partner = hydrated.fields.partner as CairnEntry;
+    const partner = hydrated.fields.partner as KistEntry;
     expect(partner.fields.title).toBe('B');
     expect(partner.fields.partner).toEqual({ _type: 'entry', id: 'entry-a' });
   });
@@ -139,7 +139,7 @@ describe('hydrateIncludes', () => {
       ctorEntry: { _type: 'entry', id: 'constructor' },
       dunderAsset: { _type: 'asset', id: '__proto__' },
     });
-    const includes: CairnIncludes = { entries: {}, assets: {} };
+    const includes: KistIncludes = { entries: {}, assets: {} };
 
     const hydrated = hydrateIncludes(entry, includes, 2);
     expect(hydrated.fields.missingEntry).toEqual({ _type: 'entry', id: 'does-not-exist' });
@@ -168,7 +168,7 @@ describe('hydrateIncludes', () => {
       deepArr,
       circular,
     });
-    const includes: CairnIncludes = { entries: {}, assets: {} };
+    const includes: KistIncludes = { entries: {}, assets: {} };
 
     const hydrated = hydrateIncludes(entry, includes, 2);
     expect(hydrated.sys.id).toBe('deep-1');

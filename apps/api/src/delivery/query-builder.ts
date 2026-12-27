@@ -2,7 +2,7 @@ import { and, asc, desc, sql, type SQL } from 'drizzle-orm';
 import {
   localeCodeSchema,
   type FieldDefinition,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import { contentTypes, entries, type SpaceRow } from '../db/schema.js';
 import { UUID_REGEX } from '../auth/rbac.js';
 import { badRequest } from '../errors.js';

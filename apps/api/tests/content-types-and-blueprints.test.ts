@@ -34,7 +34,7 @@ describe('BE-11 & BE-12: Content Types Builder & 7 UK Charity Blueprints', () =>
         json: {
           apiId: 'kitchen_sink',
           name: 'Kitchen Sink',
-          description: 'Exercises all 12 Cairn field types',
+          description: 'Exercises all 12 Kist field types',
           icon: 'layers',
           isSingleton: false,
           displayField: 'title',

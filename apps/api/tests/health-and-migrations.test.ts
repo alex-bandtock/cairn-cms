@@ -58,48 +58,48 @@ describe('BE-01 & BE-02: Health, Env, Migrations & SPA Static Serving', () => {
     expect(env.WEBHOOK_ALLOW_PRIVATE_URLS).toBe(false);
 
     const socketCfg = buildPoolConfig(
-      'postgresql://cairn:s3cr%23t@localhost/cairn?host=/cloudsql/my-proj:europe-west2:cairn-pg',
+      'postgresql://kist:s3cr%23t@localhost/kist?host=/cloudsql/my-proj:europe-west2:kist-pg',
     );
-    expect(socketCfg.host).toBe('/cloudsql/my-proj:europe-west2:cairn-pg');
-    expect(socketCfg.user).toBe('cairn');
+    expect(socketCfg.host).toBe('/cloudsql/my-proj:europe-west2:kist-pg');
+    expect(socketCfg.user).toBe('kist');
     expect(socketCfg.password).toBe('s3cr#t');
-    expect(socketCfg.database).toBe('cairn');
+    expect(socketCfg.database).toBe('kist');
 
     // Canonical libpq / Google Cloud SQL empty-host Unix socket URI
     const emptyHostSocketCfg = buildPoolConfig(
-      'postgresql://cairn:s3cr%23t@/cairn?host=/cloudsql/my-proj:europe-west2:cairn-pg',
+      'postgresql://kist:s3cr%23t@/kist?host=/cloudsql/my-proj:europe-west2:kist-pg',
     );
-    expect(emptyHostSocketCfg.host).toBe('/cloudsql/my-proj:europe-west2:cairn-pg');
-    expect(emptyHostSocketCfg.user).toBe('cairn');
+    expect(emptyHostSocketCfg.host).toBe('/cloudsql/my-proj:europe-west2:kist-pg');
+    expect(emptyHostSocketCfg.user).toBe('kist');
     expect(emptyHostSocketCfg.password).toBe('s3cr#t');
-    expect(emptyHostSocketCfg.database).toBe('cairn');
+    expect(emptyHostSocketCfg.database).toBe('kist');
 
     // Encoded database name over empty-host Unix socket URI
     const encodedDbSocketCfg = buildPoolConfig(
-      'postgresql://cairn:s3cr%23t@/cairn%20db?host=/cloudsql/my-proj:europe-west2:cairn-pg',
+      'postgresql://kist:s3cr%23t@/kist%20db?host=/cloudsql/my-proj:europe-west2:kist-pg',
     );
-    expect(encodedDbSocketCfg.host).toBe('/cloudsql/my-proj:europe-west2:cairn-pg');
-    expect(encodedDbSocketCfg.database).toBe('cairn db');
+    expect(encodedDbSocketCfg.host).toBe('/cloudsql/my-proj:europe-west2:kist-pg');
+    expect(encodedDbSocketCfg.database).toBe('kist db');
 
     // Empty-host Cloud SQL Unix socket URI with explicit port (with credentials)
     const emptyHostWithPortCfg = buildPoolConfig(
-      'postgresql://cairn:pass@:5433/cairn?host=/cloudsql/proj:europe-west2:inst',
+      'postgresql://kist:pass@:5433/kist?host=/cloudsql/proj:europe-west2:inst',
     );
     expect(emptyHostWithPortCfg.host).toBe('/cloudsql/proj:europe-west2:inst');
     expect(emptyHostWithPortCfg.port).toBe(5433);
-    expect(emptyHostWithPortCfg.user).toBe('cairn');
+    expect(emptyHostWithPortCfg.user).toBe('kist');
     expect(emptyHostWithPortCfg.password).toBe('pass');
-    expect(emptyHostWithPortCfg.database).toBe('cairn');
+    expect(emptyHostWithPortCfg.database).toBe('kist');
 
     // Empty-host Cloud SQL Unix socket URI with explicit port (without credentials)
     const noUserWithPortCfg = buildPoolConfig(
-      'postgresql://:5433/cairn?host=/cloudsql/proj:europe-west2:inst',
+      'postgresql://:5433/kist?host=/cloudsql/proj:europe-west2:inst',
     );
     expect(noUserWithPortCfg.host).toBe('/cloudsql/proj:europe-west2:inst');
     expect(noUserWithPortCfg.port).toBe(5433);
     expect(noUserWithPortCfg.user).toBe('');
     expect(noUserWithPortCfg.password).toBe('');
-    expect(noUserWithPortCfg.database).toBe('cairn');
+    expect(noUserWithPortCfg.database).toBe('kist');
   });
 
   it('has all 18 PostgreSQL 16 tables and supports idempotent advisory-lock migrations', async () => {
@@ -149,19 +149,19 @@ describe('BE-01 & BE-02: Health, Env, Migrations & SPA Static Serving', () => {
   });
 
   it('serves built SPA from ADMIN_DIST_DIR, blocks symlink escapes, and returns JSON 404 for unknown /api/*', async () => {
-    spaDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-spa-test-'));
+    spaDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-spa-test-'));
     const outsideDir = await fs.mkdtemp(
-      path.join(os.tmpdir(), 'cairn-spa-outside-'),
+      path.join(os.tmpdir(), 'kist-spa-outside-'),
     );
     try {
       await fs.mkdir(path.join(spaDir, 'assets'), { recursive: true });
       await fs.writeFile(
         path.join(spaDir, 'index.html'),
-        '<!doctype html><html><body>Cairn Studio</body></html>',
+        '<!doctype html><html><body>Kist Studio</body></html>',
       );
       await fs.writeFile(
         path.join(spaDir, 'assets', 'app.js'),
-        'console.log("cairn");',
+        'console.log("kist");',
       );
       const outsideSecret = path.join(outsideDir, 'secret.txt');
       await fs.writeFile(outsideSecret, 'TOP_SECRET_OUTSIDE_DATA');
@@ -175,7 +175,7 @@ describe('BE-01 & BE-02: Health, Env, Migrations & SPA Static Serving', () => {
       const spaRes = await ctx.client.request('/spaces/forth/entries');
       expect(spaRes.status).toBe(200);
       expect(spaRes.headers.get('content-type')).toContain('text/html');
-      expect(await spaRes.text()).toContain('Cairn Studio');
+      expect(await spaRes.text()).toContain('Kist Studio');
 
       // Static asset serves with immutable cache control
       const assetRes = await ctx.client.request('/assets/app.js');
@@ -187,7 +187,7 @@ describe('BE-01 & BE-02: Health, Env, Migrations & SPA Static Serving', () => {
       const symRes = await ctx.client.request('/sym-leak.txt');
       const symText = await symRes.text();
       expect(symText).not.toContain('TOP_SECRET_OUTSIDE_DATA');
-      expect(symText).toContain('Cairn Studio');
+      expect(symText).toContain('Kist Studio');
 
       // Unknown /api/* route MUST return JSON 404 (never SPA HTML)
       const api404 = await ctx.client.json('/api/does-not-exist');

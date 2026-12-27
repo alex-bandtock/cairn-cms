@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { canAccessNavItem, type StudioNavId } from '../lib/rbac-ui';
 import {
-  CairnEmblem,
+  KistEmblem,
   IconAlert,
   IconClose,
   IconCode,
@@ -21,7 +21,7 @@ import { StatusPill } from './StatusPill';
 
 export function usePageTitle(title: string) {
   useEffect(() => {
-    document.title = title.includes('| Cairn') ? title : `${title} | Cairn Studio`;
+    document.title = title.includes('| Kist') ? title : `${title} | Kist Studio`;
   }, [title]);
 }
 
@@ -144,9 +144,9 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
     <>
       <div className="row-between">
         <NavLink to="/" className="studio-brand">
-          <CairnEmblem size={30} />
+          <KistEmblem size={30} />
           <div>
-            <span className="studio-brand-name">Cairn Studio</span>
+            <span className="studio-brand-name">Kist Studio</span>
             <span className="studio-brand-tag">
               {mode === 'multi-tenant' ? 'Charity SaaS' : 'Headless CMS'}
             </span>
@@ -285,8 +285,8 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
             <span>Menu</span>
           </button>
           <div className="row">
-            <CairnEmblem size={22} />
-            <strong>{activeSpace?.name ?? 'Cairn Studio'}</strong>
+            <KistEmblem size={22} />
+            <strong>{activeSpace?.name ?? 'Kist Studio'}</strong>
           </div>
         </header>
 

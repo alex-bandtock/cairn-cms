@@ -116,7 +116,7 @@ describe('Tier 1 — Hybrid Tenancy, Onboarding, Invites, Members & Quotas', () 
   test('T1-TENANCY-03: Multi-tenant public space-requests accepts valid OSCR, CCEW, and CCNI charity numbers', async (t) => {
     const mtUrl = await resolveMultiTenantUrl();
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -161,7 +161,7 @@ describe('Tier 1 — Hybrid Tenancy, Onboarding, Invites, Members & Quotas', () 
   test('T1-TENANCY-04: Super-Admin lists onboarding queue, approves OSCR request with invite, and rejects CCNI request', async (t) => {
     const mtUrl = await resolveMultiTenantUrl();
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -251,7 +251,7 @@ describe('Tier 1 — Hybrid Tenancy, Onboarding, Invites, Members & Quotas', () 
   test('T1-TENANCY-05: Super-Admin creates space with quotas, lists it, and patches name & maxEntries', async (t) => {
     const mtUrl = await resolveMultiTenantUrl();
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 
@@ -343,12 +343,12 @@ describe('Tier 1 — Hybrid Tenancy, Onboarding, Invites, Members & Quotas', () 
 
     // 4. Accept invite
     const acceptRes = await anon.post(`/api/invites/${encodeURIComponent(token1)}/accept`, {
-      json: { name: 'Tenancy Editor', email: inviteEmail, password: 'CairnInvitePass123!' },
+      json: { name: 'Tenancy Editor', email: inviteEmail, password: 'KistInvitePass123!' },
     });
     assertStatus(acceptRes, [200, 201], 'POST /api/invites/:token/accept');
     assert.ok(
-      anon.jar.get('cairn_session'),
-      'Accepting invite must set cairn_session cookie'
+      anon.jar.get('kist_session'),
+      'Accepting invite must set kist_session cookie'
     );
 
     const membersRes = await adminClient.get(`/api/admin/spaces/${encodeURIComponent(space)}/members`);
@@ -403,7 +403,7 @@ describe('Tier 1 — Hybrid Tenancy, Onboarding, Invites, Members & Quotas', () 
     const memberClient = createAdminClient(cfg.baseUrl);
     assertStatus(
       await memberClient.post(`/api/invites/${encodeURIComponent(token)}/accept`, {
-        json: { name: 'Role Patch User', email: memberEmail, password: 'CairnMemberPass123!' },
+        json: { name: 'Role Patch User', email: memberEmail, password: 'KistMemberPass123!' },
       }),
       [200, 201],
       'Accept member invite'

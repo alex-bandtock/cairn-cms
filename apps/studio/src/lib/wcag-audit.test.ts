@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { FieldDefinition, RichTextDocument } from '@cairn-cms/shared';
+import type { FieldDefinition, RichTextDocument } from '@kist-cms/shared';
 import type { AssetDTO } from './types';
 import { scanEntryAltText, updateRichTextImageAlt } from './wcag-audit';
 

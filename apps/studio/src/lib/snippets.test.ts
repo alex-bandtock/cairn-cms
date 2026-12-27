@@ -20,11 +20,11 @@ describe('Integrate Hub snippet generators', () => {
     }
 
     const nextjs = tabs.find((t) => t.id === 'nextjs')!;
-    expect(nextjs.code).toContain("import { createCairnClient } from '@cairn-cms/sdk'");
+    expect(nextjs.code).toContain("import { createKistClient } from '@kist-cms/sdk'");
     expect(nextjs.code).toContain("getEntries('event'");
 
     const astro = tabs.find((t) => t.id === 'astro')!;
-    expect(astro.code).toContain('CAIRN_PREVIEW_KEY');
+    expect(astro.code).toContain('KIST_PREVIEW_KEY');
     expect(astro.code).toContain("getSingleton('org_profile'");
 
     const curl = tabs.find((t) => t.id === 'curl')!;
@@ -32,12 +32,12 @@ describe('Integrate Hub snippet generators', () => {
     expect(curl.code).toContain('/api/v1/openapi.json');
   });
 
-  it('generates exact @cairn-cms/cli init & typegen commands', () => {
+  it('generates exact @kist-cms/cli init & typegen commands', () => {
     const cli = buildCliSnippets(params);
-    expect(cli.initCommand).toContain('npx @cairn-cms/cli init');
+    expect(cli.initCommand).toContain('npx @kist-cms/cli init');
     expect(cli.initCommand).toContain('--space "forth-community-pantry"');
-    expect(cli.typegenCommand).toContain('npx @cairn-cms/cli typegen');
-    expect(cli.typegenCommand).toContain('--out ./src/cairn.types.ts');
+    expect(cli.typegenCommand).toContain('npx @kist-cms/cli typegen');
+    expect(cli.typegenCommand).toContain('--out ./src/kist.types.ts');
     expect(cli.openApiUrl).toBe('https://cms.forthpantry.org.uk/api/v1/openapi.json');
   });
 });

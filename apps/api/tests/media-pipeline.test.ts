@@ -208,9 +208,9 @@ describe('BE-18 Media Pipeline: Magic-Byte Validation, Atomic Quotas, WCAG Alt-T
         method: 'POST',
         body: buildUploadForm(
           createSafeSvg(),
-          'cairn-mark.svg',
+          'kist-mark.svg',
           'image/svg+xml',
-          { altText: 'Cairn stone mark' },
+          { altText: 'Kist stone mark' },
         ),
       },
     );

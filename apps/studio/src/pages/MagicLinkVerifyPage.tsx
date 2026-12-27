@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../components/AppShell';
-import { CairnEmblem, IconAlert } from '../components/Icons';
+import { KistEmblem, IconAlert } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, StudioApiError } from '../lib/api';
@@ -14,7 +14,7 @@ const inFlightVerifications = new Map<
 >();
 
 export function MagicLinkVerifyPage() {
-  usePageTitle('Signing In | Cairn Studio');
+  usePageTitle('Signing In | Kist Studio');
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token')?.trim() ?? '';
   const { hydrateSession } = useAuth();
@@ -68,7 +68,7 @@ export function MagicLinkVerifyPage() {
     <div className="auth-shell">
       <main id="main-content" className="auth-card stack">
         <div className="auth-brand">
-          <CairnEmblem size={32} />
+          <KistEmblem size={32} />
           <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Magic Link Sign-In</h1>
         </div>
 

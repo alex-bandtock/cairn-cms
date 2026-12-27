@@ -1,5 +1,5 @@
 import { and, eq, gt, isNull, lte } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import { magicLinks, sessions, users, type UserRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { EmailTransport } from './email.js';
@@ -9,7 +9,7 @@ import { AppError } from '../errors.js';
 export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000; // 15 minutes
 
 export async function requestMagicLink(params: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   emailTransport: EmailTransport;
   email: string;
@@ -53,16 +53,16 @@ export async function requestMagicLink(params: {
 
   await params.emailTransport.send({
     to: normalizedEmail,
-    subject: 'Sign in to Cairn CMS',
+    subject: 'Sign in to Kist CMS',
     url: magicUrl,
-    text: `Hello ${user.name},\n\nUse this single-use link to sign in to Cairn CMS (valid for 15 minutes):\n\n${magicUrl}\n\nIf you did not request this link, you can safely ignore this email.`,
-    html: `<p>Hello ${escapeHtml(user.name)},</p><p>Use this single-use link to sign in to Cairn CMS (valid for 15 minutes):</p><p><a href="${escapeHtml(magicUrl)}">Sign in to Cairn CMS</a></p><p>If you did not request this link, you can safely ignore this email.</p>`,
+    text: `Hello ${user.name},\n\nUse this single-use link to sign in to Kist CMS (valid for 15 minutes):\n\n${magicUrl}\n\nIf you did not request this link, you can safely ignore this email.`,
+    html: `<p>Hello ${escapeHtml(user.name)},</p><p>Use this single-use link to sign in to Kist CMS (valid for 15 minutes):</p><p><a href="${escapeHtml(magicUrl)}">Sign in to Kist CMS</a></p><p>If you did not request this link, you can safely ignore this email.</p>`,
     metadata: { kind: 'magic_link', token: rawToken },
   });
 }
 
 export async function consumeMagicLink(
-  db: CairnDb,
+  db: KistDb,
   rawToken: string,
 ): Promise<UserRow> {
   if (!rawToken || rawToken.length < 16 || rawToken.length > 256) {

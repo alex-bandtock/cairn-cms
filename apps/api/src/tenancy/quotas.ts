@@ -1,5 +1,5 @@
 import { and, eq, sql } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import {
   apiUsageMonthly,
   assets,
@@ -42,7 +42,7 @@ export function assertSpaceActive(space: SpaceRow): void {
 }
 
 export async function checkEntryQuota(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
 ): Promise<{ used: number; limit: number }> {
   const rows = await db
@@ -63,7 +63,7 @@ export async function checkEntryQuota(
 }
 
 export async function checkStorageQuota(
-  db: CairnDb,
+  db: KistDb,
   spaceId: string,
   incomingBytes: number,
 ): Promise<{ usedBytes: number; quotaBytes: number }> {
@@ -102,7 +102,7 @@ export async function checkStorageQuota(
 }
 
 export async function adjustStorageUsedBytes(
-  db: CairnDb,
+  db: KistDb,
   spaceId: string,
   deltaBytes: number,
 ): Promise<number> {
@@ -119,7 +119,7 @@ export async function adjustStorageUsedBytes(
 }
 
 export async function checkAndIncrementApiUsage(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   kind: 'delivery' | 'preview',
   now = new Date(),
@@ -199,7 +199,7 @@ export async function checkAndIncrementApiUsage(
   };
 }
 
-export async function getSpaceUsageStats(db: CairnDb, space: SpaceRow) {
+export async function getSpaceUsageStats(db: KistDb, space: SpaceRow) {
   const yearMonth = getCurrentYearMonth();
   const missingAltSql = missingAltTextCondition(space.defaultLocale);
 

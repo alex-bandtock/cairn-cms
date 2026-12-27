@@ -1,7 +1,7 @@
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { and, desc, eq, ilike, or, sql } from 'drizzle-orm';
-import type { CairnDb } from '../db/index.js';
+import type { KistDb } from '../db/index.js';
 import {
   assets,
   auditLogs,
@@ -84,7 +84,7 @@ export interface UploadAssetInput {
 }
 
 export async function uploadAsset(
-  deps: { db: CairnDb; env: Env; storage: StorageAdapter },
+  deps: { db: KistDb; env: Env; storage: StorageAdapter },
   input: UploadAssetInput,
 ): Promise<{ asset: AssetDTO; wcagWarning: 'MISSING_ALT_TEXT' | null }> {
   const { db, env, storage } = deps;
@@ -238,7 +238,7 @@ export async function uploadAsset(
 }
 
 export async function listAssets(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   filters: {
     missingAlt?: boolean;
@@ -306,7 +306,7 @@ export async function listAssets(
 }
 
 export async function getAssetById(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   assetId: string,
 ): Promise<AssetRow | null> {
@@ -319,7 +319,7 @@ export async function getAssetById(
 }
 
 export async function updateAssetMetadata(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   assetId: string,
   actorUserId: string,
@@ -377,7 +377,7 @@ export async function updateAssetMetadata(
 }
 
 export async function deleteAsset(
-  deps: { db: CairnDb; storage: StorageAdapter },
+  deps: { db: KistDb; storage: StorageAdapter },
   space: SpaceRow,
   assetId: string,
   actorUserId: string,
@@ -423,7 +423,7 @@ export async function deleteAsset(
     await storage.delete(deleted.storageKey);
   } catch (err) {
     console.warn(
-      `[cairn:media] Failed to delete storage blob ${deleted.storageKey}:`,
+      `[kist:media] Failed to delete storage blob ${deleted.storageKey}:`,
       err,
     );
   }

@@ -11,7 +11,7 @@ export function createHealthRoutes(deps: {
   app.get('/healthz', (c) => {
     return c.json({
       status: 'ok',
-      mode: deps.env.CAIRN_MODE,
+      mode: deps.env.KIST_MODE,
       version: deps.version,
     });
   });

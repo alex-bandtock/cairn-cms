@@ -3,7 +3,7 @@
  *
  * Strictly opaque-box verification:
  *   1. Build `examples/charity-starter` cleanly via `pnpm --dir examples/charity-starter build`
- *      (unless `CAIRN_SKIP_ASTRO_BUILD=1`), verifying `dist/server/entry.mjs` output.
+ *      (unless `KIST_SKIP_ASTRO_BUILD=1`), verifying `dist/server/entry.mjs` output.
  *   2. Live SSR `GET /`: HTTP 200, text/html, renders "Forth Community Pantry" and "SC049812".
  *   3. Non-vacuous live `?preview=1` draft diff: mutates an unpublished draft field on a
  *      visible entry via Admin API, proves `GET /` does NOT show the draft edit while
@@ -207,7 +207,7 @@ describe('Tier 4 — Pillar 4: Astro Charity Starter Build & Live SSR HTTP Verif
 
   test(
     '1. Build `examples/charity-starter` cleanly and verify SSR entrypoint exists',
-    { skip: cfg.skipAstroBuild ? 'Skipped via CAIRN_SKIP_ASTRO_BUILD=1' : false },
+    { skip: cfg.skipAstroBuild ? 'Skipped via KIST_SKIP_ASTRO_BUILD=1' : false },
     async () => {
       const starterDir = resolveRepoPath('examples', 'charity-starter');
       const pkgPath = resolveRepoPath('examples', 'charity-starter', 'package.json');
@@ -215,7 +215,7 @@ describe('Tier 4 — Pillar 4: Astro Charity Starter Build & Live SSR HTTP Verif
 
       const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
       const allDeps = { ...(pkg.dependencies || {}), ...(pkg.devDependencies || {}) };
-      assert.ok(allDeps['@cairn-cms/sdk'], 'examples/charity-starter must depend on @cairn-cms/sdk');
+      assert.ok(allDeps['@kist-cms/sdk'], 'examples/charity-starter must depend on @kist-cms/sdk');
       assert.ok(allDeps.astro, 'examples/charity-starter must depend on astro');
 
       const buildRes = await runCommand(
@@ -457,7 +457,7 @@ describe('Tier 4 — Pillar 4: Astro Charity Starter Build & Live SSR HTTP Verif
 
     assert.ok(
       webpMediaCount >= 1,
-      `Expected at least one Astro <img> to use Cairn WebP transform (fm=webp); found srcs: ${uniqueSrcs.join(', ')}`
+      `Expected at least one Astro <img> to use Kist WebP transform (fm=webp); found srcs: ${uniqueSrcs.join(', ')}`
     );
   });
 });

@@ -77,7 +77,7 @@ async function provisionRoleMember(adminClient, targetBaseUrl, spaceSlug, role, 
   );
   assertStatus(acceptRes, [200, 201], `Accept ${role} invite`);
 
-  if (!memberClient.jar.get('cairn_session')) {
+  if (!memberClient.jar.get('kist_session')) {
     const loginRes = await memberClient.post('/api/auth/login', {
       json: { email, password },
     });
@@ -127,9 +127,9 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
     });
     assertErrorEnvelope(setupRes, 409);
 
-    const hasSessionCookie = setupRes.setCookies.some((c) => c.startsWith('cairn_session='));
-    assert.equal(hasSessionCookie, false, 'Rejected setup must NOT emit cairn_session cookie');
-    assert.equal(anon.jar.get('cairn_session'), undefined, 'Cookie jar must not hold cairn_session');
+    const hasSessionCookie = setupRes.setCookies.some((c) => c.startsWith('kist_session='));
+    assert.equal(hasSessionCookie, false, 'Rejected setup must NOT emit kist_session cookie');
+    assert.equal(anon.jar.get('kist_session'), undefined, 'Cookie jar must not hold kist_session');
 
     const loginRes = await anon.post('/api/auth/login', {
       json: { email: attackerEmail, password: attackerPassword },
@@ -145,9 +145,9 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
     });
     assertErrorEnvelope(wrongPw, 401);
     assert.equal(
-      wrongPw.setCookies.some((c) => /^cairn_session=[^;\s]+/.test(c)),
+      wrongPw.setCookies.some((c) => /^kist_session=[^;\s]+/.test(c)),
       false,
-      'Wrong password must not set cairn_session'
+      'Wrong password must not set kist_session'
     );
 
     const unknownEmail = await anon.post('/api/auth/login', {
@@ -155,9 +155,9 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
     });
     assertErrorEnvelope(unknownEmail, 401);
     assert.equal(
-      unknownEmail.setCookies.some((c) => /^cairn_session=[^;\s]+/.test(c)),
+      unknownEmail.setCookies.some((c) => /^kist_session=[^;\s]+/.test(c)),
       false,
-      'Unknown email must not set cairn_session'
+      'Unknown email must not set kist_session'
     );
 
     const emptyPw = await anon.post('/api/auth/login', {
@@ -219,16 +219,16 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
       json: { email: cfg.adminEmail, password: cfg.adminPassword },
     });
     assertStatus(loginRes, 200, 'Login fresh session for revocation check');
-    const originalCookie = fresh.jar.get('cairn_session');
-    assert.ok(originalCookie && originalCookie.length > 0, 'Expected non-empty cairn_session');
+    const originalCookie = fresh.jar.get('kist_session');
+    assert.ok(originalCookie && originalCookie.length > 0, 'Expected non-empty kist_session');
 
     const logoutRes = await fresh.post('/api/auth/logout');
     assertStatus(logoutRes, [200, 204], 'POST /api/auth/logout');
 
     const probes = [
-      { label: 'revoked cookie', cookieHeader: `cairn_session=${originalCookie}` },
-      { label: 'forged cookie', cookieHeader: 'cairn_session=deadbeefdeadbeefdeadbeefdeadbeef' },
-      { label: 'empty cookie', cookieHeader: 'cairn_session=' },
+      { label: 'revoked cookie', cookieHeader: `kist_session=${originalCookie}` },
+      { label: 'forged cookie', cookieHeader: 'kist_session=deadbeefdeadbeefdeadbeefdeadbeef' },
+      { label: 'empty cookie', cookieHeader: 'kist_session=' },
     ];
 
     for (const probe of probes) {
@@ -275,7 +275,7 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
 
     if (!token) {
       t.skip(
-        'CAIRN_SERVER_LOG_PATH not set and response hides token; cannot run single-use replay phase (forged token rejection verified)'
+        'KIST_SERVER_LOG_PATH not set and response hides token; cannot run single-use replay phase (forged token rejection verified)'
       );
       return;
     }
@@ -285,7 +285,7 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
       json: { token },
     });
     assertStatus(firstUse, 200, 'First magic-link verification must succeed');
-    assert.ok(consumerA.jar.get('cairn_session'), 'First verification must set cairn_session');
+    assert.ok(consumerA.jar.get('kist_session'), 'First verification must set kist_session');
 
     const consumerB = createAdminClient(cfg.baseUrl);
     const replayUse = await consumerB.post('/api/auth/magic-link/verify', {
@@ -293,7 +293,7 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
     });
     assertErrorEnvelope(replayUse, [400, 401]);
     assert.equal(
-      consumerB.jar.get('cairn_session'),
+      consumerB.jar.get('kist_session'),
       undefined,
       'Replayed magic-link must NOT issue a session'
     );
@@ -550,7 +550,7 @@ describe('Tier 2 BVA & Security — 02 Auth, CSRF & RBAC', () => {
   test('T2-AUTH-09: Cross-space Admin IDOR isolation blocks Space A admin from Space B resources (403)', async (t) => {
     const mtUrl = resolveMultiTenantUrl(cfg, primaryMode);
     if (!mtUrl) {
-      t.skip('Requires CAIRN_MULTI_TENANT_URL (CAIRN_MODE=multi-tenant)');
+      t.skip('Requires KIST_MULTI_TENANT_URL (KIST_MODE=multi-tenant)');
       return;
     }
 

@@ -5,8 +5,8 @@ import {
   getBlueprint,
   resolveBlueprintDependencies,
   type BlueprintId,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { auditLogs, contentTypes, type SpaceRow } from '../db/schema.js';
 import { notFound } from '../errors.js';
 import { toContentTypeDto } from './content-types-service.js';
@@ -18,7 +18,7 @@ import type {
 } from './types.js';
 
 export async function listBlueprints(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
 ): Promise<BlueprintStatusDTO[]> {
   const existing = await db
@@ -67,7 +67,7 @@ export interface InstallBlueprintsResult {
 }
 
 export async function installBlueprints(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   blueprintIds: readonly BlueprintId[],
   actorUserId: string | null,
@@ -158,7 +158,7 @@ export async function installBlueprints(
 }
 
 export async function installSingleBlueprint(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   blueprintId: string,
   actorUserId: string,

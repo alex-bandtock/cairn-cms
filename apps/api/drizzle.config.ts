@@ -7,6 +7,6 @@ export default defineConfig({
   dbCredentials: {
     url:
       process.env.DATABASE_URL ??
-      'postgresql://cairn:cairn@127.0.0.1:5432/cairn',
+      'postgresql://kist:kist@127.0.0.1:5432/kist',
   },
 });

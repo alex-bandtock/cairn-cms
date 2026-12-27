@@ -6,8 +6,8 @@ import {
   charityRegulatorSchema,
   spaceSlugSchema,
   validateCharityNumber,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import { spaceMembers, spaces, users } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
@@ -48,7 +48,7 @@ import { getUserSpaces } from '../tenancy/bootstrap.js';
 import { AppError, parseJsonBody } from '../errors.js';
 import { noNulBytes } from '../utils/request-validation.js';
 
-export const CAIRN_SETUP_LOCK_ID = 742019382;
+export const KIST_SETUP_LOCK_ID = 742019382;
 
 const setupSchema = z.object({
   name: z
@@ -114,7 +114,7 @@ const magicLinkVerifySchema = z.object({
 });
 
 export function createAuthRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   email: EmailTransport;
   rateLimiter: RateLimiter;
@@ -142,7 +142,7 @@ export function createAuthRoutes(deps: {
 
     return c.json({
       needsSetup,
-      mode: env.CAIRN_MODE,
+      mode: env.KIST_MODE,
       defaultSpaceSlug: env.DEFAULT_SPACE_SLUG,
       providers: {
         password: true,
@@ -177,7 +177,7 @@ export function createAuthRoutes(deps: {
 
     const createdUser = await db.transaction(async (tx) => {
       await tx.execute(
-        sql`SELECT pg_advisory_xact_lock(${CAIRN_SETUP_LOCK_ID})`,
+        sql`SELECT pg_advisory_xact_lock(${KIST_SETUP_LOCK_ID})`,
       );
 
       const countRows = await tx
@@ -192,7 +192,7 @@ export function createAuthRoutes(deps: {
       }
 
       const now = new Date();
-      const isSuperAdmin = env.CAIRN_MODE === 'multi-tenant';
+      const isSuperAdmin = env.KIST_MODE === 'multi-tenant';
 
       const insertedUsers = await tx
         .insert(users)
@@ -207,7 +207,7 @@ export function createAuthRoutes(deps: {
 
       const user = insertedUsers[0]!;
 
-      if (env.CAIRN_MODE === 'single-tenant') {
+      if (env.KIST_MODE === 'single-tenant') {
         const existingSpaces = await tx
           .select()
           .from(spaces)
@@ -530,7 +530,7 @@ export function createAuthRoutes(deps: {
         throw new AppError(
           403,
           'OAUTH_ACCOUNT_NOT_FOUND',
-          'No Cairn account exists for this Google email address. Ask an administrator for an invite.',
+          'No Kist account exists for this Google email address. Ask an administrator for an invite.',
         );
       }
       c.header('Cache-Control', 'no-store');

@@ -1,7 +1,7 @@
 {
-  "name": "@cairn-cms/sdk",
+  "name": "@kist-cms/sdk",
   "version": "0.1.0",
-  "description": "Zero-dependency TypeScript/JavaScript Delivery & Preview SDK for Cairn CMS",
+  "description": "Zero-dependency TypeScript/JavaScript Delivery & Preview SDK for Kist CMS",
   "license": "MIT",
   "type": "module",
   "sideEffects": false,

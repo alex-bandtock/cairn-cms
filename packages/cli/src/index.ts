@@ -52,7 +52,7 @@ export async function runCli(argv: string[], io: RunCliIo = {}): Promise<number>
   }
 
   if (command === '--version' || command === '-v') {
-    stdout.write(`@cairn-cms/cli v${CLI_VERSION}\n`);
+    stdout.write(`@kist-cms/cli v${CLI_VERSION}\n`);
     return 0;
   }
 
@@ -94,10 +94,10 @@ export async function runCli(argv: string[], io: RunCliIo = {}): Promise<number>
   }
 
   if (command.startsWith('-')) {
-    stderr.write(`Unknown option "${command}". Run "cairn --help" for usage.\n`);
+    stderr.write(`Unknown option "${command}". Run "kist --help" for usage.\n`);
     return 1;
   }
 
-  stderr.write(`Unknown command "${command}". Run "cairn --help" for usage.\n`);
+  stderr.write(`Unknown command "${command}". Run "kist --help" for usage.\n`);
   return 1;
 }

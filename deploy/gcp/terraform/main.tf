@@ -14,7 +14,7 @@ locals {
   enabled_apis = local.use_cloud_sql ? concat(local.base_apis, ["sqladmin.googleapis.com"]) : local.base_apis
 
   database_url = local.use_cloud_sql ? (
-    "postgresql://cairn:${random_password.db_password[0].result}@localhost/cairn?host=/cloudsql/${google_sql_database_instance.postgres[0].connection_name}"
+    "postgresql://kist:${random_password.db_password[0].result}@localhost/kist?host=/cloudsql/${google_sql_database_instance.postgres[0].connection_name}"
   ) : trimspace(var.external_database_url)
 }
 
@@ -25,19 +25,19 @@ resource "google_project_service" "apis" {
   disable_on_destroy = false
 }
 
-resource "google_service_account" "cairn_run" {
+resource "google_service_account" "kist_run" {
   project      = var.project_id
   account_id   = "${var.service_name}-sa"
-  display_name = "Cairn CMS Cloud Run (${var.service_name})"
+  display_name = "Kist CMS Cloud Run (${var.service_name})"
 
   depends_on = [google_project_service.apis]
 }
 
-resource "google_artifact_registry_repository" "cairn" {
+resource "google_artifact_registry_repository" "kist" {
   project       = var.project_id
   location      = var.region
   repository_id = var.service_name
-  description   = "Cairn CMS container images"
+  description   = "Kist CMS container images"
   format        = "DOCKER"
 
   cleanup_policies {
@@ -81,7 +81,7 @@ resource "google_storage_bucket" "media" {
 resource "google_storage_bucket_iam_member" "media_object_admin" {
   bucket = google_storage_bucket.media.name
   role   = "roles/storage.objectAdmin"
-  member = "serviceAccount:${google_service_account.cairn_run.email}"
+  member = "serviceAccount:${google_service_account.kist_run.email}"
 }
 
 # ---------------------------------------------------------------------------
@@ -136,17 +136,17 @@ resource "google_sql_database_instance" "postgres" {
   depends_on = [google_project_service.apis]
 }
 
-resource "google_sql_database" "cairn" {
+resource "google_sql_database" "kist" {
   count    = local.use_cloud_sql ? 1 : 0
   project  = var.project_id
-  name     = "cairn"
+  name     = "kist"
   instance = google_sql_database_instance.postgres[0].name
 }
 
-resource "google_sql_user" "cairn" {
+resource "google_sql_user" "kist" {
   count    = local.use_cloud_sql ? 1 : 0
   project  = var.project_id
-  name     = "cairn"
+  name     = "kist"
   instance = google_sql_database_instance.postgres[0].name
   password = random_password.db_password[0].result
 }
@@ -155,7 +155,7 @@ resource "google_project_iam_member" "cloudsql_client" {
   count   = local.use_cloud_sql ? 1 : 0
   project = var.project_id
   role    = "roles/cloudsql.client"
-  member  = "serviceAccount:${google_service_account.cairn_run.email}"
+  member  = "serviceAccount:${google_service_account.kist_run.email}"
 }
 
 # ---------------------------------------------------------------------------
@@ -192,8 +192,8 @@ resource "google_secret_manager_secret_version" "database_url" {
   secret_data = local.database_url
 
   depends_on = [
-    google_sql_database.cairn,
-    google_sql_user.cairn,
+    google_sql_database.kist,
+    google_sql_user.kist,
   ]
 }
 
@@ -201,7 +201,7 @@ resource "google_secret_manager_secret_iam_member" "database_url" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.database_url.secret_id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.cairn_run.email}"
+  member    = "serviceAccount:${google_service_account.kist_run.email}"
 }
 
 resource "google_secret_manager_secret" "session_secret" {
@@ -228,7 +228,7 @@ resource "google_secret_manager_secret_iam_member" "session_secret" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.session_secret.secret_id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.cairn_run.email}"
+  member    = "serviceAccount:${google_service_account.kist_run.email}"
 }
 
 resource "google_secret_manager_secret" "cron_secret" {
@@ -255,14 +255,14 @@ resource "google_secret_manager_secret_iam_member" "cron_secret" {
   project   = var.project_id
   secret_id = google_secret_manager_secret.cron_secret.secret_id
   role      = "roles/secretmanager.secretAccessor"
-  member    = "serviceAccount:${google_service_account.cairn_run.email}"
+  member    = "serviceAccount:${google_service_account.kist_run.email}"
 }
 
 # ---------------------------------------------------------------------------
 # Cloud Run v2 Service
 # ---------------------------------------------------------------------------
 
-resource "google_cloud_run_v2_service" "cairn" {
+resource "google_cloud_run_v2_service" "kist" {
   project             = var.project_id
   name                = var.service_name
   location            = var.region
@@ -270,7 +270,7 @@ resource "google_cloud_run_v2_service" "cairn" {
   deletion_protection = var.deletion_protection
 
   template {
-    service_account                  = google_service_account.cairn_run.email
+    service_account                  = google_service_account.kist_run.email
     max_instance_request_concurrency = 80
     timeout                          = "60s"
 
@@ -312,8 +312,8 @@ resource "google_cloud_run_v2_service" "cairn" {
       }
 
       env {
-        name  = "CAIRN_MODE"
-        value = var.cairn_mode
+        name  = "KIST_MODE"
+        value = var.kist_mode
       }
 
       env {
@@ -443,8 +443,8 @@ resource "google_cloud_run_v2_service" "cairn" {
 
 resource "google_cloud_run_v2_service_iam_member" "public" {
   project  = var.project_id
-  location = google_cloud_run_v2_service.cairn.location
-  name     = google_cloud_run_v2_service.cairn.name
+  location = google_cloud_run_v2_service.kist.location
+  name     = google_cloud_run_v2_service.kist.name
   role     = "roles/run.invoker"
   member   = "allUsers"
 }
@@ -456,7 +456,7 @@ resource "google_cloud_run_v2_service_iam_member" "public" {
 resource "google_cloud_scheduler_job" "publish_scheduled" {
   project          = var.project_id
   name             = "${var.service_name}-publish-scheduled"
-  description      = "Triggers Cairn CMS scheduled entry publish/unpublish processing."
+  description      = "Triggers Kist CMS scheduled entry publish/unpublish processing."
   region           = var.region
   schedule         = var.scheduler_schedule
   time_zone        = var.scheduler_time_zone
@@ -468,7 +468,7 @@ resource "google_cloud_scheduler_job" "publish_scheduled" {
 
   http_target {
     http_method = "POST"
-    uri         = "${google_cloud_run_v2_service.cairn.uri}/api/internal/cron/publish-scheduled"
+    uri         = "${google_cloud_run_v2_service.kist.uri}/api/internal/cron/publish-scheduled"
 
     headers = {
       "Authorization" = "Bearer ${random_password.cron_secret.result}"

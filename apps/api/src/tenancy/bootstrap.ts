@@ -1,6 +1,6 @@
 import { asc, eq, ne, sql } from 'drizzle-orm';
-import type { EffectiveRole } from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+import type { EffectiveRole } from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   spaceMembers,
   spaces,
@@ -12,10 +12,10 @@ import type { Env } from '../config/env.js';
 import { hashPassword } from '../auth/password.js';
 import type { UserSpaceDTO } from '../types.js';
 
-export const CAIRN_BOOTSTRAP_LOCK_ID = 742019383;
+export const KIST_BOOTSTRAP_LOCK_ID = 742019383;
 
 export async function ensureBootstrap(
-  db: CairnDb,
+  db: KistDb,
   env: Env,
 ): Promise<{ defaultSpace: SpaceRow | null }> {
   // Pre-hash password outside transaction if needed (scrypt takes ~30-50ms)
@@ -32,12 +32,12 @@ export async function ensureBootstrap(
 
   return db.transaction(async (tx) => {
     await tx.execute(
-      sql`SELECT pg_advisory_xact_lock(${CAIRN_BOOTSTRAP_LOCK_ID})`,
+      sql`SELECT pg_advisory_xact_lock(${KIST_BOOTSTRAP_LOCK_ID})`,
     );
 
     let defaultSpace: SpaceRow | null = null;
 
-    if (env.CAIRN_MODE === 'single-tenant') {
+    if (env.KIST_MODE === 'single-tenant') {
       const existingSpaces = await tx
         .select()
         .from(spaces)
@@ -70,7 +70,7 @@ export async function ensureBootstrap(
       if (userCount === 0) {
         const now = new Date();
         const email = env.ADMIN_EMAIL!.trim().toLowerCase();
-        const isSuperAdmin = env.CAIRN_MODE === 'multi-tenant';
+        const isSuperAdmin = env.KIST_MODE === 'multi-tenant';
 
         const createdUsers = await tx
           .insert(users)
@@ -102,7 +102,7 @@ export async function ensureBootstrap(
 }
 
 export async function getUserSpaces(
-  db: CairnDb,
+  db: KistDb,
   user: UserRow,
 ): Promise<UserSpaceDTO[]> {
   if (user.isSuperAdmin) {

@@ -6,7 +6,7 @@ import {
   type DeliveryEntry,
   type EntryStatus,
   type FieldDefinition,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import type { AssetRow, SpaceRow } from '../db/schema.js';
 import type { ContentTypeRow, EntryRow } from '../content/types.js';
 import { isPlainObject } from '../content/types.js';
@@ -163,8 +163,8 @@ export function sendDeliveryJson(
 
   const quotaHeaders: Record<string, string> = usage
     ? {
-        'X-Cairn-Quota-Limit': String(usage.limit),
-        'X-Cairn-Quota-Remaining': String(usage.remaining),
+        'X-Kist-Quota-Limit': String(usage.limit),
+        'X-Kist-Quota-Remaining': String(usage.remaining),
       }
     : {};
 
@@ -174,7 +174,7 @@ export function sendDeliveryJson(
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Cache-Control': 'no-store',
-        Vary: 'Authorization, X-Cairn-Preview',
+        Vary: 'Authorization, X-Kist-Preview',
         ...quotaHeaders,
       },
     });
@@ -194,7 +194,7 @@ export function sendDeliveryJson(
       headers: {
         ETag: etag,
         'Cache-Control': cacheControl,
-        Vary: 'Authorization, X-Cairn-Preview',
+        Vary: 'Authorization, X-Kist-Preview',
         ...quotaHeaders,
       },
     });
@@ -206,7 +206,7 @@ export function sendDeliveryJson(
       'Content-Type': 'application/json; charset=utf-8',
       ETag: etag,
       'Cache-Control': cacheControl,
-      Vary: 'Authorization, X-Cairn-Preview',
+      Vary: 'Authorization, X-Kist-Preview',
       ...quotaHeaders,
     },
   });

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * Static syntax checker, opaque-box import boundary linter, and test inventory
- * reporter for Cairn CMS E2E test suite (`tests/e2e/`).
+ * reporter for Kist CMS E2E test suite (`tests/e2e/`).
  *
  * Exits 0 iff every `.mjs` file passes `node --check` AND has zero opaque-box
  * import violations. Requires zero npm installs and zero running servers.
@@ -22,12 +22,12 @@ const FORBIDDEN_PACKAGES = new Set([
   'better-sqlite3',
   'hono',
   'sharp',
-  '@cairn-cms/api',
-  '@cairn-cms/studio',
-  '@cairn-cms/shared',
-  '@cairn-cms/sdk',
-  '@cairn-cms/cli',
-  '@cairn-cms/charity-starter',
+  '@kist-cms/api',
+  '@kist-cms/studio',
+  '@kist-cms/shared',
+  '@kist-cms/sdk',
+  '@kist-cms/cli',
+  '@kist-cms/charity-starter',
 ]);
 
 const FORBIDDEN_NODE_BUILTINS = new Set(['node:module', 'module']);
@@ -816,7 +816,7 @@ function main() {
     }
   }
 
-  console.log('=== Cairn CMS E2E Static Verification ===');
+  console.log('=== Kist CMS E2E Static Verification ===');
   console.log(`Checked ${files.length} .mjs file(s) under tests/e2e/`);
   console.log('');
 

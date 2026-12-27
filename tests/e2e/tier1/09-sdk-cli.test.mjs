@@ -1,6 +1,6 @@
 /**
  * Tier 1 — Category-Partition Functional Feature Coverage:
- * Area I: Built @cairn-cms/sdk Client, Hydration, RichText Renderer, getImageUrl & @cairn-cms/cli
+ * Area I: Built @kist-cms/sdk Client, Hydration, RichText Renderer, getImageUrl & @kist-cms/cli
  *
  * Strictly opaque-box: loads built `packages/sdk/dist` and executes built `packages/cli/dist`
  * exclusively via `../helpers/process-utils.mjs`.
@@ -55,7 +55,7 @@ function listFilesRecursive(dir) {
   return results;
 }
 
-describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
+describe('Tier 1 — Built @kist-cms/sdk & @kist-cms/cli', () => {
   const cleanup = createCleanupRegistry();
   let sdk;
   let adminClient;
@@ -75,7 +75,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
 
   before(async () => {
     sdk = await loadBuiltSdk(cfg.repoRoot);
-    assert.equal(typeof sdk.createCairnClient, 'function', 'SDK must export createCairnClient');
+    assert.equal(typeof sdk.createKistClient, 'function', 'SDK must export createKistClient');
     assert.equal(
       typeof sdk.renderRichTextToHtml,
       'function',
@@ -237,8 +237,8 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
     await cleanup.runAll();
   });
 
-  test('T1-SDK-01: createCairnClient exercises all 6 core Delivery methods against live API', async () => {
-    const client = sdk.createCairnClient({
+  test('T1-SDK-01: createKistClient exercises all 6 core Delivery methods against live API', async () => {
+    const client = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space,
       accessToken: deliveryKey,
@@ -280,7 +280,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
   });
 
   test('T1-SDK-02: client.withPreview(previewKey) accesses drafts while keeping base client delivery-only', async () => {
-    const deliveryClient = sdk.createCairnClient({
+    const deliveryClient = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space,
       accessToken: deliveryKey,
@@ -307,7 +307,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
       'Original delivery client must NOT return draft-only entry'
     );
 
-    // Documented @cairn-cms/sdk 404 contract: single-resource getEntry() returns null on HTTP 404
+    // Documented @kist-cms/sdk 404 contract: single-resource getEntry() returns null on HTTP 404
     // (or may reject with a 404 error), and must NEVER return the draft-only entry or throw TypeError.
     let delivDraftRes;
     try {
@@ -335,7 +335,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
   });
 
   test('T1-SDK-03: Automatic include=2 hydration resolves A -> B -> (D, Asset C) in getEntry and getEntries', async () => {
-    const client = sdk.createCairnClient({
+    const client = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space,
       accessToken: deliveryKey,
@@ -465,7 +465,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
   });
 
   test('T1-SDK-05: getImageUrl() builds valid transform query params and fetches real 240x180 WebP image', async () => {
-    const client = sdk.createCairnClient({
+    const client = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space,
       accessToken: deliveryKey,
@@ -508,12 +508,12 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
     assert.equal(webp.height, 180, `Expected WebP height 180, got ${webp.height}`);
   });
 
-  test('T1-CLI-01: Built cairn typegen generates strict TypeScript types that pass tsc --noEmit --strict', async () => {
+  test('T1-CLI-01: Built kist typegen generates strict TypeScript types that pass tsc --noEmit --strict', async () => {
     const { runCli } = resolveBuiltCli(cfg.repoRoot);
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-typegen-t1-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kist-typegen-t1-'));
 
     try {
-      const outFile = path.join(tmpDir, 'cairn-types.ts');
+      const outFile = path.join(tmpDir, 'kist-types.ts');
       const res = await runCli([
         'typegen',
         '--url',
@@ -529,12 +529,12 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
       assert.equal(
         res.code,
         0,
-        `cairn typegen failed (code=${res.code}):\nstdout=${res.stdout}\nstderr=${res.stderr}`
+        `kist typegen failed (code=${res.code}):\nstdout=${res.stdout}\nstderr=${res.stderr}`
       );
       assert.ok(fs.existsSync(outFile), `Expected generated file at ${outFile}`);
 
       const generated = fs.readFileSync(outFile, 'utf8');
-      assert.ok(generated.trim().length > 0, 'Generated cairn-types.ts must be non-empty');
+      assert.ok(generated.trim().length > 0, 'Generated kist-types.ts must be non-empty');
       assert.match(
         generated,
         /\bexport\s+(?:interface|type)\s+[A-Z]\w*/,
@@ -581,7 +581,7 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
       });
       assert.ok(
         matchedLiveTypes.length >= 1,
-        `Generated cairn-types.ts must reference at least one live server content type (${liveContentTypes.map((c) => c.apiId ?? c.api_id).join(', ')}):\n${generated.slice(0, 600)}`
+        `Generated kist-types.ts must reference at least one live server content type (${liveContentTypes.map((c) => c.apiId ?? c.api_id).join(', ')}):\n${generated.slice(0, 600)}`
       );
 
       const hasDynamicTestCt = [chainCtApiId, singletonCtApiId].some((id) => {
@@ -591,22 +591,22 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
       });
       assert.ok(
         hasDynamicTestCt,
-        `Generated cairn-types.ts must reference dynamically created live content type '${chainCtApiId}' or '${singletonCtApiId}':\n${generated.slice(0, 600)}`
+        `Generated kist-types.ts must reference dynamically created live content type '${chainCtApiId}' or '${singletonCtApiId}':\n${generated.slice(0, 600)}`
       );
       assert.match(
         generated,
         /\btagline\b/,
-        `Generated cairn-types.ts must include live field 'tagline' from '${singletonCtApiId}':\n${generated.slice(0, 600)}`
+        `Generated kist-types.ts must include live field 'tagline' from '${singletonCtApiId}':\n${generated.slice(0, 600)}`
       );
 
       // Verify generated types compile cleanly under tsc --noEmit --strict with a consumer module
       const tscResult = await compileTypeScriptInTempDir(
         {
-          'cairn-types.ts': generated,
+          'kist-types.ts': generated,
           'consumer.ts': [
-            "import type * as CairnTypes from './cairn-types';",
+            "import type * as KistTypes from './kist-types';",
             'export type Keys = keyof typeof _marker;',
-            'const _marker = {} as Record<string, keyof CairnTypes.CairnContentTypes | string>;',
+            'const _marker = {} as Record<string, keyof KistTypes.KistContentTypes | string>;',
             'export const ok: boolean = typeof _marker === "object";',
             '',
           ].join('\n'),
@@ -614,19 +614,19 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
         { repoRoot: cfg.repoRoot }
       );
 
-      // If CairnContentTypes isn't the exact map name, still compile generated file + wildcard import strictly
+      // If KistContentTypes isn't the exact map name, still compile generated file + wildcard import strictly
       if (
         !tscResult.ok &&
-        /has no exported member (?:named )?'CairnContentTypes'/.test(
+        /has no exported member (?:named )?'KistContentTypes'/.test(
           tscResult.stdout + tscResult.stderr
         )
       ) {
         const strictRes = await compileTypeScriptInTempDir(
           {
-            'cairn-types.ts': generated,
+            'kist-types.ts': generated,
             'consumer.ts': [
-              "import type * as GeneratedTypes from './cairn-types';",
-              'export type GeneratedModule = typeof import("./cairn-types");',
+              "import type * as GeneratedTypes from './kist-types';",
+              'export type GeneratedModule = typeof import("./kist-types");',
               'export type Check = typeof GeneratedTypes extends object ? true : false;',
               '',
             ].join('\n'),
@@ -636,13 +636,13 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
         assert.equal(
           strictRes.ok,
           true,
-          `tsc --noEmit --strict failed on generated cairn-types.ts:\n${strictRes.stdout}\n${strictRes.stderr}`
+          `tsc --noEmit --strict failed on generated kist-types.ts:\n${strictRes.stdout}\n${strictRes.stderr}`
         );
       } else {
         assert.equal(
           tscResult.ok,
           true,
-          `tsc --noEmit --strict failed on generated cairn-types.ts:\n${tscResult.stdout}\n${tscResult.stderr}`
+          `tsc --noEmit --strict failed on generated kist-types.ts:\n${tscResult.stdout}\n${tscResult.stderr}`
         );
       }
     } finally {
@@ -650,22 +650,22 @@ describe('Tier 1 — Built @cairn-cms/sdk & @cairn-cms/cli', () => {
     }
   });
 
-  test('T1-CLI-02: Built cairn init --yes scaffolds non-empty starter/config files in a fresh temp directory', async () => {
+  test('T1-CLI-02: Built kist init --yes scaffolds non-empty starter/config files in a fresh temp directory', async () => {
     const { runCli } = resolveBuiltCli(cfg.repoRoot);
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-init-t1-'));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kist-init-t1-'));
 
     try {
       const res = await runCli(['init', '--yes'], { cwd: tmpDir });
       assert.equal(
         res.code,
         0,
-        `cairn init --yes failed (code=${res.code}):\nstdout=${res.stdout}\nstderr=${res.stderr}`
+        `kist init --yes failed (code=${res.code}):\nstdout=${res.stdout}\nstderr=${res.stderr}`
       );
 
       const createdFiles = listFilesRecursive(tmpDir);
       assert.ok(
         createdFiles.length >= 1,
-        `Expected cairn init --yes to create at least 1 file in ${tmpDir}. stdout=${res.stdout}`
+        `Expected kist init --yes to create at least 1 file in ${tmpDir}. stdout=${res.stdout}`
       );
 
       for (const filePath of createdFiles) {

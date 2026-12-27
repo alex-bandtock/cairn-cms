@@ -9,7 +9,7 @@ import {
   buildExitPreviewUrl,
   buildLocaleToggleUrl,
   buildPageUrl,
-} from '../../../examples/charity-starter/src/lib/cairn.js';
+} from '../../../examples/charity-starter/src/lib/kist.js';
 
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -38,7 +38,7 @@ async function runCmd(
 
 describe('Tier 5 Deploy Scripts & Astro Starter Hardening (Findings 9, 10, 13, 16, 17)', () => {
   it('Finding 9: deploy-gcp.sh uses YAML --env-vars-file safely for @, quotes, and env-injection payloads, rejects control chars, and cleans up temp YAML', async () => {
-    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-gcp-stub-'));
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-gcp-stub-'));
     try {
       const binDir = path.join(tmpDir, 'bin');
       await fs.mkdir(binDir, { recursive: true });
@@ -67,9 +67,9 @@ if [[ "\${1:-}" == "run" && "\${2:-}" == "deploy" ]]; then
 fi
 if [[ "\${1:-}" == "run" && "\${2:-}" == "services" && "\${3:-}" == "describe" ]]; then
   if [[ "$*" == *"status.url"* ]]; then
-    printf 'https://cairn-cms-test.run.app\\n'
+    printf 'https://kist-cms-test.run.app\\n'
   else
-    printf 'https://cairn-cms-test.run.app\\n'
+    printf 'https://kist-cms-test.run.app\\n'
   fi
   exit 0
 fi
@@ -95,9 +95,9 @@ exit 0
           '--project',
           'demo-charity-test',
           '--image',
-          'europe-west2-docker.pkg.dev/demo/cairn/cairn:v1',
+          'europe-west2-docker.pkg.dev/demo/kist/kist:v1',
           '--external-db',
-          'postgresql://u:secret@ep.neon.tech/cairn?sslmode=require',
+          'postgresql://u:secret@ep.neon.tech/kist?sslmode=require',
           '--space-name',
           spaceNamePayload,
         ],
@@ -157,7 +157,7 @@ exit 0
       '--project',
       'demo-probe',
       '--external-db',
-      'postgresql://user:SUPER_USERINFO_PASS@ep.neon.tech:5432/cairn?sslmode=require&password=LEAKED_QUERY_PASS&sslpassword=LEAKED_SSL_PASS&token=LEAKED_TOKEN&BARE_SECRET_TOKEN',
+      'postgresql://user:SUPER_USERINFO_PASS@ep.neon.tech:5432/kist?sslmode=require&password=LEAKED_QUERY_PASS&sslpassword=LEAKED_SSL_PASS&token=LEAKED_TOKEN&BARE_SECRET_TOKEN',
       '--dry-run',
     ]);
     expect(res.exitCode, res.stderr).toBe(0);
@@ -167,7 +167,7 @@ exit 0
     expect(res.stdout).not.toContain('LEAKED_TOKEN');
     expect(res.stdout).not.toContain('BARE_SECRET_TOKEN');
     expect(res.stdout).toContain(
-      'postgresql://<REDACTED>@ep.neon.tech:5432/cairn?sslmode=require&password=<REDACTED>&sslpassword=<REDACTED>&token=<REDACTED>&<REDACTED>',
+      'postgresql://<REDACTED>@ep.neon.tech:5432/kist?sslmode=require&password=<REDACTED>&sslpassword=<REDACTED>&token=<REDACTED>&<REDACTED>',
     );
   });
 
@@ -183,10 +183,10 @@ exit 0
       ['--domain', 'cms.example.org', '--email', 'ops@example.org\nEVIL=1', '--non-interactive'],
       ['--domain', 'cms.example.org', '--email', 'ops bad@example.org', '--non-interactive'],
       ['--domain', 'cms.example.org', '--space-name', 'Bad\nEVIL=1', '--non-interactive'],
-      ['--domain', 'cms.example.org', '--install-dir', '/opt/cairn$(id)', '--non-interactive'],
-      ['--domain', 'cms.example.org', '--install-dir', '/opt/cairn%1', '--non-interactive'],
-      ['--domain', 'cms.example.org', '--backup-dir', '/var/backups/cairn"bad', '--non-interactive'],
-      ['--domain', 'cms.example.org', '--backup-dir', '/var/backups/cairn%50', '--non-interactive'],
+      ['--domain', 'cms.example.org', '--install-dir', '/opt/kist$(id)', '--non-interactive'],
+      ['--domain', 'cms.example.org', '--install-dir', '/opt/kist%1', '--non-interactive'],
+      ['--domain', 'cms.example.org', '--backup-dir', '/var/backups/kist"bad', '--non-interactive'],
+      ['--domain', 'cms.example.org', '--backup-dir', '/var/backups/kist%50', '--non-interactive'],
       ['--domain', 'cms.example.org', '--backup-dir', 'relative/path', '--non-interactive'],
     ];
 
@@ -249,7 +249,7 @@ exit 0
     expect(scriptText).not.toContain('-v "${BACKUP_DIR}:/dst"');
 
     // 1. Live behavioral test: stub docker to fail pg_dump -> leaves ZERO files
-    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'cairn-backup-test-'));
+    const tmpDir = await fs.mkdtemp(path.join(os.tmpdir(), 'kist-backup-test-'));
     try {
       const binDir = path.join(tmpDir, 'bin');
       const backupDir = path.join(tmpDir, 'backups');
@@ -290,7 +290,7 @@ if [[ "\${1:-}" == "compose" && "\${*: -2:1}" == "--if-exists" ]] || [[ "$*" == 
   printf -- '-- valid pg_dump sql\\nSELECT 1;\\n'
   exit 0
 fi
-if [[ "\${1:-}" == "compose" && "$*" == *"ps -q cairn"* ]]; then
+if [[ "\${1:-}" == "compose" && "$*" == *"ps -q kist"* ]]; then
   exit 0
 fi
 if [[ "\${1:-}" == "volume" && "\${2:-}" == "inspect" ]]; then

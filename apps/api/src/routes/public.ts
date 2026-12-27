@@ -6,8 +6,8 @@ import {
   slugifyText,
   spaceSlugSchema,
   validateCharityNumber,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   auditLogs,
   spaceInvites,
@@ -68,7 +68,7 @@ const acceptInviteBodySchema = z
   .optional();
 
 export function createPublicSpaceRequestRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   rateLimiter: RateLimiter;
 }) {
@@ -169,7 +169,7 @@ export function createPublicSpaceRequestRoutes(deps: {
   return app;
 }
 
-export function createInvitePublicRoutes(deps: { db: CairnDb; env: Env }) {
+export function createInvitePublicRoutes(deps: { db: KistDb; env: Env }) {
   const { db, env } = deps;
   const app = new Hono<AppEnv>();
 

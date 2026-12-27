@@ -9,7 +9,7 @@ REGION="europe-west2"
 MODE="single-tenant"
 EXTERNAL_DB=""
 EXTERNAL_DB_EXPLICIT="false"
-SERVICE_NAME="cairn-cms"
+SERVICE_NAME="kist-cms"
 MEMORY="512Mi"
 CPU="1"
 MIN_INSTANCES="0"
@@ -25,9 +25,9 @@ DRY_RUN="false"
 
 usage() {
   cat <<'EOF'
-Cairn CMS — Google Cloud Run Deployment Script (Idempotent)
+Kist CMS — Google Cloud Run Deployment Script (Idempotent)
 
-Deploys Cairn CMS to Google Cloud Run (v2) with UK GDPR data residency in
+Deploys Kist CMS to Google Cloud Run (v2) with UK GDPR data residency in
 London (europe-west2) by default:
   - Single-tenant mode by default (or --mode multi-tenant for hosted SaaS)
   - Managed Cloud SQL PostgreSQL 16 (db-f1-micro, max_connections=60, SSL only)
@@ -45,7 +45,7 @@ Options:
   --region <REGION>             GCP region (default: europe-west2 [London, UK GDPR])
   --mode <MODE>                 single-tenant (default) | multi-tenant
   --external-db <DATABASE_URL>  Use an external PostgreSQL 16 URL (skips Cloud SQL)
-  --service <NAME>              Cloud Run service & resource prefix (default: cairn-cms)
+  --service <NAME>              Cloud Run service & resource prefix (default: kist-cms)
   --memory <MEM>                Cloud Run memory limit (default: 512Mi)
   --cpu <CPU>                   Cloud Run CPU limit (default: 1)
   --min-instances <N>           Minimum instances (default: 0 for scale-to-zero)
@@ -66,7 +66,7 @@ Examples:
 
   # Near-£0/mo single-tenant with Neon / Supabase external PostgreSQL
   ./deploy/gcp/deploy-gcp.sh --project my-charity-gcp \
-    --external-db "postgresql://user:pass@ep-example.eu-west-2.aws.neon.tech/cairn?sslmode=require"
+    --external-db "postgresql://user:pass@ep-example.eu-west-2.aws.neon.tech/kist?sslmode=require"
 
   # Multi-tenant hosted SaaS mode (multiple charities + onboarding approval queue)
   ./deploy/gcp/deploy-gcp.sh --project my-saas-gcp --mode multi-tenant
@@ -77,12 +77,12 @@ EOF
 }
 
 die() {
-  printf '[cairn:gcp] ERROR: %s\n' "$*" >&2
+  printf '[kist:gcp] ERROR: %s\n' "$*" >&2
   exit 1
 }
 
 log() {
-  printf '[cairn:gcp] %s\n' "$*"
+  printf '[kist:gcp] %s\n' "$*"
 }
 
 require_value() {
@@ -367,14 +367,14 @@ if [[ "$DRY_RUN" == "true" ]]; then
   PLANNED_CLOUDSQL_FLAG=""
   if [[ "$USE_CLOUD_SQL" == "true" ]]; then
     PLANNED_SQL_CMDS="   gcloud sql instances create ${SQL_INSTANCE} --project=${PROJECT_ID} --database-version=POSTGRES_16 --tier=${DB_TIER} --edition=ENTERPRISE --region=${REGION} --storage-type=SSD --storage-size=10GB --storage-auto-increase --database-flags=max_connections=60 --ssl-mode=ENCRYPTED_ONLY
-   gcloud sql databases create cairn --instance=${SQL_INSTANCE} --project=${PROJECT_ID}
+   gcloud sql databases create kist --instance=${SQL_INSTANCE} --project=${PROJECT_ID}
 "
     PLANNED_CLOUDSQL_FLAG=" --add-cloudsql-instances=${SQL_CONNECTION_NAME}"
   fi
 
   cat <<EOF
 ========================================================================
- Cairn CMS — Google Cloud Run Deployment Plan (--dry-run)
+ Kist CMS — Google Cloud Run Deployment Plan (--dry-run)
 ========================================================================
  Project ID        : ${PROJECT_ID}
  Region            : ${REGION} (UK GDPR London default)
@@ -388,7 +388,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
                      (user-managed replication in ${REGION}; values <REDACTED>)
  Cloud Run Runtime : port=8080 (PORT env var NOT set), memory=${MEMORY}, cpu=${CPU}
                      min-instances=${MIN_INSTANCES}, max-instances=${MAX_INSTANCES}, cpu-throttling, cpu-boost
- Env Vars          : NODE_ENV=production, CAIRN_MODE=${MODE}, STORAGE_DRIVER=gcs,
+ Env Vars          : NODE_ENV=production, KIST_MODE=${MODE}, STORAGE_DRIVER=gcs,
                      GCS_BUCKET=${MEDIA_BUCKET}, INTERNAL_SCHEDULER_ENABLED=false,
                      AUTO_MIGRATE=true, WEBHOOK_ALLOW_PRIVATE_URLS=false,
                      TRUST_PROXY_HOPS=1, DEFAULT_SPACE_SLUG=${SPACE_SLUG},
@@ -403,7 +403,7 @@ if [[ "$DRY_RUN" == "true" ]]; then
 
  Planned Commands:
    gcloud services enable ${APIS[*]} --project=${PROJECT_ID}
-   gcloud iam service-accounts create ${SA_NAME} --project=${PROJECT_ID} --display-name="Cairn CMS Cloud Run (${SERVICE_NAME})"
+   gcloud iam service-accounts create ${SA_NAME} --project=${PROJECT_ID} --display-name="Kist CMS Cloud Run (${SERVICE_NAME})"
 ${PLANNED_BUILD_CMDS}   gcloud storage buckets create gs://${MEDIA_BUCKET} --project=${PROJECT_ID} --location=${REGION} --default-storage-class=STANDARD --uniform-bucket-level-access --public-access-prevention
 ${PLANNED_SQL_CMDS}   gcloud secrets create ${SECRET_DB} --project=${PROJECT_ID} --replication-policy=user-managed --locations=${REGION}
    gcloud secrets create ${SECRET_SESSION} --project=${PROJECT_ID} --replication-policy=user-managed --locations=${REGION}
@@ -465,7 +465,7 @@ log "2/9 Ensuring least-privilege service account '${SA_EMAIL}'..."
 if ! gcloud_scoped iam service-accounts describe "$SA_EMAIL" --project="$PROJECT_ID" >/dev/null 2>&1; then
   gcloud_scoped iam service-accounts create "$SA_NAME" \
     --project="$PROJECT_ID" \
-    --display-name="Cairn CMS Cloud Run (${SERVICE_NAME})"
+    --display-name="Kist CMS Cloud Run (${SERVICE_NAME})"
 fi
 
 log "3/9 Ensuring Artifact Registry repository & container image..."
@@ -477,7 +477,7 @@ if [[ -z "$IMAGE_URI" ]]; then
       --project="$PROJECT_ID" \
       --location="$REGION" \
       --repository-format=docker \
-      --description="Cairn CMS container images"
+      --description="Kist CMS container images"
   fi
   log "Building and pushing container image via Cloud Build -> ${RESOLVED_IMAGE}..."
   gcloud_scoped builds submit "$REPO_ROOT" \
@@ -534,10 +534,10 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
       --quiet >/dev/null
   fi
 
-  if ! gcloud_scoped sql databases describe cairn \
+  if ! gcloud_scoped sql databases describe kist \
     --instance="$SQL_INSTANCE" \
     --project="$PROJECT_ID" >/dev/null 2>&1; then
-    gcloud_scoped sql databases create cairn \
+    gcloud_scoped sql databases create kist \
       --instance="$SQL_INSTANCE" \
       --project="$PROJECT_ID"
   fi
@@ -550,20 +550,20 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
   if ! secret_has_enabled_version "$SECRET_DB"; then
     DB_PASS="$(openssl rand -hex 24)"
     SQL_USERS="$(gcloud_scoped sql users list --instance="$SQL_INSTANCE" --project="$PROJECT_ID" --format="value(name)")"
-    if grep -qx "cairn" <<< "$SQL_USERS"; then
-      gcloud_scoped sql users set-password cairn \
+    if grep -qx "kist" <<< "$SQL_USERS"; then
+      gcloud_scoped sql users set-password kist \
         --instance="$SQL_INSTANCE" \
         --project="$PROJECT_ID" \
         --password="$DB_PASS" \
         --quiet >/dev/null
     else
-      gcloud_scoped sql users create cairn \
+      gcloud_scoped sql users create kist \
         --instance="$SQL_INSTANCE" \
         --project="$PROJECT_ID" \
         --password="$DB_PASS" \
         --quiet >/dev/null
     fi
-    DB_URL="postgresql://cairn:${DB_PASS}@localhost/cairn?host=/cloudsql/${SQL_CONNECTION_NAME}"
+    DB_URL="postgresql://kist:${DB_PASS}@localhost/kist?host=/cloudsql/${SQL_CONNECTION_NAME}"
     printf '%s' "$DB_URL" | gcloud_scoped secrets versions add "$SECRET_DB" \
       --project="$PROJECT_ID" \
       --data-file=- >/dev/null
@@ -601,7 +601,7 @@ log "7/9 Deploying Cloud Run service '${SERVICE_NAME}' in ${REGION}..."
 # Write Cloud Run env vars to a temporary YAML file (chmod 600) so arbitrary
 # characters in SPACE_NAME (such as '@', ',', '"', '&', spaces) are encoded safely
 # without delimiter splitting or env-var injection.
-ENV_VARS_FILE="$(mktemp "${TMPDIR:-/tmp}/cairn-gcp-env.XXXXXX.yaml")"
+ENV_VARS_FILE="$(mktemp "${TMPDIR:-/tmp}/kist-gcp-env.XXXXXX.yaml")"
 chmod 600 "$ENV_VARS_FILE"
 cleanup_env_file() {
   if [[ -n "${ENV_VARS_FILE:-}" ]]; then
@@ -612,7 +612,7 @@ trap cleanup_env_file EXIT
 
 {
   printf 'NODE_ENV: %s\n' "$(yaml_quote "production")"
-  printf 'CAIRN_MODE: %s\n' "$(yaml_quote "$MODE")"
+  printf 'KIST_MODE: %s\n' "$(yaml_quote "$MODE")"
   printf 'STORAGE_DRIVER: %s\n' "$(yaml_quote "gcs")"
   printf 'GCS_BUCKET: %s\n' "$(yaml_quote "$MEDIA_BUCKET")"
   printf 'INTERNAL_SCHEDULER_ENABLED: %s\n' "$(yaml_quote "false")"
@@ -708,7 +708,7 @@ unset CRON_SECRET_LIVE
 cat <<EOF
 
 ========================================================================
- Cairn CMS deployed to Google Cloud Run!
+ Kist CMS deployed to Google Cloud Run!
 ========================================================================
  Service URL       : ${SERVICE_URL}
  Admin Studio Setup: ${FINAL_APP_URL}/setup

@@ -1,7 +1,7 @@
 /**
  * Tier 3 — Workflow B: Multi-Tenant Charity SaaS Lifecycle
  *
- * Cross-feature pairs covered (strictly opaque-box against CAIRN_MULTI_TENANT_URL):
+ * Cross-feature pairs covered (strictly opaque-box against KIST_MULTI_TENANT_URL):
  *   Control Space Provisioning x Public OSCR Onboarding Request (SC051234) x
  *   Super-Admin Queue Inspection & Approval x Single-Use Invite Links x
  *   4 Isolated Role Cookie Jars (super_admin, admin, editor, reviewer) x
@@ -374,7 +374,7 @@ describe('Tier 3 — Workflow B: Multi-Tenant Charity SaaS Lifecycle', () => {
       await editorClient.post(`${base}/webhooks`, {
         json: {
           name: 'ed-hook',
-          url: 'https://example.org/cairn-rbac-check',
+          url: 'https://example.org/kist-rbac-check',
           secret: 'whsec_editor_blocked_1234',
           events: ['entry.published'],
         },
@@ -476,7 +476,7 @@ describe('Tier 3 — Workflow B: Multi-Tenant Charity SaaS Lifecycle', () => {
     const whCreate = await adminClient.post(`${base}/webhooks`, {
       json: {
         name: `admin-hook-${runTag}`,
-        url: 'https://example.org/cairn-admin-check',
+        url: 'https://example.org/kist-admin-check',
         secret: 'whsec_admin_check_123456',
         events: ['entry.published'],
       },

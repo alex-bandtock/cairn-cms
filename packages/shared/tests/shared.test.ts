@@ -23,7 +23,7 @@ import {
   validateSafeRegexPattern,
 } from '../src/index.js';
 
-describe('@cairn-cms/shared', () => {
+describe('@kist-cms/shared', () => {
   it('exposes all 12 canonical field types and validates content types', () => {
     expect(FIELD_TYPES).toHaveLength(12);
 

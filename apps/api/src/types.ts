@@ -1,4 +1,4 @@
-import type { EffectiveRole } from '@cairn-cms/shared';
+import type { EffectiveRole } from '@kist-cms/shared';
 import type { SpaceRow, UserRow } from './db/schema.js';
 
 export interface AuthUserDTO {

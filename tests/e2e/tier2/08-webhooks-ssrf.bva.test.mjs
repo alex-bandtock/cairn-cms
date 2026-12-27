@@ -6,7 +6,7 @@
  * - T2-WEBHOOK-01..06 run strictly against `cfg.baseUrl` (WEBHOOK_ALLOW_PRIVATE_URLS=false)
  *   verifying loopback, cloud metadata, RFC1918/IPv6 private, dangerous schemes,
  *   PATCH obfuscated IP bypasses, and invalid event payloads are ALL blocked (400/422).
- * - T2-WEBHOOK-07 runs against `CAIRN_WEBHOOK_TEST_URL` (or `CAIRN_WEBHOOK_ALLOW_LOCAL=true`)
+ * - T2-WEBHOOK-07 runs against `KIST_WEBHOOK_TEST_URL` (or `KIST_WEBHOOK_ALLOW_LOCAL=true`)
  *   proving HTTP 302 redirects are NEVER followed during webhook delivery.
  */
 
@@ -203,7 +203,7 @@ describe('Tier 2 BVA & Security — 08 Webhooks & SSRF Guard', () => {
     const webhookTargetUrl = cfg.webhookTestUrl || (cfg.webhookAllowLocal ? cfg.baseUrl : '');
     if (!webhookTargetUrl) {
       t.skip(
-        'Requires CAIRN_WEBHOOK_TEST_URL (or CAIRN_WEBHOOK_ALLOW_LOCAL=true) started with WEBHOOK_ALLOW_PRIVATE_URLS=true'
+        'Requires KIST_WEBHOOK_TEST_URL (or KIST_WEBHOOK_ALLOW_LOCAL=true) started with WEBHOOK_ALLOW_PRIVATE_URLS=true'
       );
       return;
     }

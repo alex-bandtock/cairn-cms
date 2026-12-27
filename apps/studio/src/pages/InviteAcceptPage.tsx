@@ -2,14 +2,14 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
-import { CairnEmblem, IconAlert } from '../components/Icons';
+import { KistEmblem, IconAlert } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, extractFieldErrors, StudioApiError } from '../lib/api';
 import type { AuthUserDTO, PublicInviteInspectDTO, SpaceRowDTO, UserSpaceDTO } from '../lib/types';
 
 export function InviteAcceptPage() {
-  usePageTitle('Accept Invitation | Cairn Studio');
+  usePageTitle('Accept Invitation | Kist Studio');
   const { token = '' } = useParams<{ token: string }>();
   const { hydrateSession, logout } = useAuth();
   const { announce } = useLiveAnnouncer();
@@ -158,7 +158,7 @@ export function InviteAcceptPage() {
     <div className="auth-shell">
       <main id="main-content" className="auth-card stack">
         <div className="auth-brand">
-          <CairnEmblem size={32} />
+          <KistEmblem size={32} />
           <div>
             <h1 style={{ margin: 0, fontSize: '1.45rem' }}>Space Invitation</h1>
             {inspect ? (

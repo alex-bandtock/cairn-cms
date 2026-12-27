@@ -2,7 +2,7 @@ import { Pool, type PoolConfig } from 'pg';
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import * as schema from './schema.js';
 
-export type CairnDb = NodePgDatabase<typeof schema>;
+export type KistDb = NodePgDatabase<typeof schema>;
 
 function normalizeDatabaseUrlForParsing(databaseUrl: string): string {
   const hasUnixSocketHost = /[?&]host=(?:\/|%2f)/i.test(databaseUrl);
@@ -29,8 +29,8 @@ export function buildPoolConfig(databaseUrl: string): PoolConfig {
   const socketHost = parsed.searchParams.get('host');
 
   // Explicit Cloud SQL Unix socket support:
-  // e.g. postgresql://cairn:pass@localhost/cairn?host=/cloudsql/proj:europe-west2:inst
-  // or   postgresql://cairn:pass@/cairn?host=/cloudsql/proj:europe-west2:inst
+  // e.g. postgresql://kist:pass@localhost/kist?host=/cloudsql/proj:europe-west2:inst
+  // or   postgresql://kist:pass@/kist?host=/cloudsql/proj:europe-west2:inst
   if (socketHost && socketHost.startsWith('/')) {
     return {
       host: socketHost,

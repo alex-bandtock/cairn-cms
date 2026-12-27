@@ -1,4 +1,4 @@
-/* Cairn Studio — Accessible Base Reset, Typography, Skip Link & Forced Colors */
+/* Kist Studio — Accessible Base Reset, Typography, Skip Link & Forced Colors */
 
 *,
 *::before,
@@ -179,7 +179,7 @@ pre[role='region'] {
   .btn,
   .status-pill,
   .banner,
-  dialog.cairn-dialog[open],
+  dialog.kist-dialog[open],
   .field-control,
   .table-wrapper,
   .kpi-card {

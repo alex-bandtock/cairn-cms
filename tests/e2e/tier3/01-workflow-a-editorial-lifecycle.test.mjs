@@ -5,8 +5,8 @@
  *   Blueprints (install-all idempotency) x Media (640x480 PNG + WCAG alt) x
  *   References x Localization (en-GB / gd) x Local HMAC-SHA256 Webhooks x
  *   Delivery/Preview API (include=2, locale=gd, PG FTS + negative control) x
- *   Built @cairn-cms/sdk (hydration, renderRichTextToHtml, getImageUrl WebP) x
- *   Built @cairn-cms/cli (`cairn typegen` + `tsc --noEmit --strict`) x
+ *   Built @kist-cms/sdk (hydration, renderRichTextToHtml, getImageUrl WebP) x
+ *   Built @kist-cms/cli (`kist typegen` + `tsc --noEmit --strict`) x
  *   Draft/Live isolation x Revision Rollback x Scheduled Unpublish + Cron endpoint.
  */
 
@@ -34,7 +34,7 @@ import {
   CANONICAL_BLUEPRINT_IDS,
   uniqueSlug,
 } from '../helpers/fixtures.mjs';
-import { startWebhookReceiver, verifyCairnSignature } from '../helpers/webhook-receiver.mjs';
+import { startWebhookReceiver, verifyKistSignature } from '../helpers/webhook-receiver.mjs';
 import {
   loadBuiltSdk,
   resolveBuiltCli,
@@ -97,8 +97,8 @@ function buildFieldsForContentType(contentType, overrides = {}, runTag = 'e2e') 
       case 'short_text':
         payload[key] = maybeLocalized(
           field,
-          `Cairn ${key} ${runTag}`,
-          `Cairn ${key} Gàidhlig ${runTag}`
+          `Kist ${key} ${runTag}`,
+          `Kist ${key} Gàidhlig ${runTag}`
         );
         break;
       case 'long_text':
@@ -165,7 +165,7 @@ function buildFieldsForContentType(contentType, overrides = {}, runTag = 'e2e') 
 }
 
 /**
- * Inspect `cairn typegen --help` output to detect exact CLI option names dynamically.
+ * Inspect `kist typegen --help` output to detect exact CLI option names dynamically.
  */
 function resolveTypegenArgs(helpText, { baseUrl, spaceSlug, token, outFile }) {
   const urlFlag = /--api-url\b/.test(helpText)
@@ -513,8 +513,8 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     assertErrorEnvelope(prePublishDelivery, 404);
   });
 
-  test('A5–A6: Start local HMAC webhook receiver, publish entry, verify X-Cairn-Signature-256 & /deliveries log', async () => {
-    webhookReceiver = await startWebhookReceiver({ path: `/cairn-${runTag}` });
+  test('A5–A6: Start local HMAC webhook receiver, publish entry, verify X-Kist-Signature-256 & /deliveries log', async () => {
+    webhookReceiver = await startWebhookReceiver({ path: `/kist-${runTag}` });
     cleanup.add(() => webhookReceiver.close(), 'close local webhook receiver');
 
     const createWhRes = await adminClient.post(
@@ -532,7 +532,7 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     assertStatus(
       createWhRes,
       [200, 201],
-      `Register local webhook (${webhookReceiver.url}) — ensure server has WEBHOOK_ALLOW_PRIVATE_URLS=true (or CAIRN_WEBHOOK_TEST_URL)`
+      `Register local webhook (${webhookReceiver.url}) — ensure server has WEBHOOK_ALLOW_PRIVATE_URLS=true (or KIST_WEBHOOK_TEST_URL)`
     );
     webhookId = extractId(createWhRes.json);
     assert.ok(webhookId, `Webhook creation missing id: ${createWhRes.rawText}`);
@@ -558,14 +558,14 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     );
 
     // Cryptographic HMAC-SHA256 verification using crypto.timingSafeEqual
-    const sigCheck = verifyCairnSignature(
+    const sigCheck = verifyKistSignature(
       received.rawBodyBuffer,
       received.headers,
       webhookSecret,
       { throwOnFail: true }
     );
     assert.equal(sigCheck.valid, true, 'Webhook HMAC-SHA256 signature must verify');
-    assert.match(sigCheck.event, /publish/i, `Unexpected X-Cairn-Event '${sigCheck.event}'`);
+    assert.match(sigCheck.event, /publish/i, `Unexpected X-Kist-Event '${sigCheck.event}'`);
     assert.ok(
       received.rawBody.includes(mainEntryId),
       `Webhook payload must reference published entryId ${mainEntryId}`
@@ -653,9 +653,9 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     assert.equal(negRes.json.total, 0, 'Negative FTS control must report total === 0');
   });
 
-  test('A9: Built @cairn-cms/sdk hydration, renderRichTextToHtml() & getImageUrl() live WebP fetch', async () => {
+  test('A9: Built @kist-cms/sdk hydration, renderRichTextToHtml() & getImageUrl() live WebP fetch', async () => {
     const sdk = await loadBuiltSdk();
-    assert.equal(typeof sdk.createCairnClient, 'function', 'SDK must export createCairnClient');
+    assert.equal(typeof sdk.createKistClient, 'function', 'SDK must export createKistClient');
     assert.equal(
       typeof sdk.renderRichTextToHtml,
       'function',
@@ -663,7 +663,7 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     );
     assert.equal(typeof sdk.getImageUrl, 'function', 'SDK must export getImageUrl');
 
-    const sdkClient = sdk.createCairnClient({
+    const sdkClient = sdk.createKistClient({
       baseUrl: targetBaseUrl,
       space: spaceSlug,
       accessToken: keys.deliveryKey,
@@ -744,13 +744,13 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     assert.equal(webp.width, 400, `Expected sharp-resized WebP width === 400, got ${webp.width}`);
   });
 
-  test('A10: Built @cairn-cms/cli `cairn typegen` + `tsc --noEmit --strict` compilation check', async () => {
+  test('A10: Built @kist-cms/cli `kist typegen` + `tsc --noEmit --strict` compilation check', async () => {
     const { runCli } = resolveBuiltCli();
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `cairn-e2e-typegen-${runTag}-`));
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), `kist-e2e-typegen-${runTag}-`));
     cleanup.add(() => fs.rmSync(tmpDir, { recursive: true, force: true }), 'remove typegen tmpDir');
 
     const helpRes = await runCli(['typegen', '--help'], { timeoutMs: 15000 });
-    const outFile = path.join(tmpDir, 'cairn-types.ts');
+    const outFile = path.join(tmpDir, 'kist-types.ts');
     const args = resolveTypegenArgs(`${helpRes.stdout}\n${helpRes.stderr}`, {
       baseUrl: targetBaseUrl,
       spaceSlug,
@@ -762,7 +762,7 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     assert.equal(
       typegenRes.code,
       0,
-      `cairn typegen failed (exit ${typegenRes.code}):\nstdout: ${typegenRes.stdout}\nstderr: ${typegenRes.stderr}`
+      `kist typegen failed (exit ${typegenRes.code}):\nstdout: ${typegenRes.stdout}\nstderr: ${typegenRes.stderr}`
     );
     assert.ok(fs.existsSync(outFile), `Expected generated types file at ${outFile}`);
 
@@ -781,7 +781,7 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
       `Expected generated types to declare installed blueprint interfaces (${expectedTypeNames.join(', ')}), got:\n${generatedSource.slice(0, 800)}`
     );
 
-    // Compile generated types + a strict consumer using built @cairn-cms/sdk types
+    // Compile generated types + a strict consumer using built @kist-cms/sdk types
     const sdkDistDtsCandidates = [
       resolveRepoPath('packages', 'sdk', 'dist', 'index.d.ts'),
       resolveRepoPath('packages', 'sdk', 'dist', 'index.d.mts'),
@@ -798,22 +798,22 @@ describe('Tier 3 — Workflow A: Full Editorial, Integration & Lifecycle Chain',
     ).exec(generatedSource);
     const mainFieldsTypeName = mainFieldsMatch?.[1] || null;
     const consumerCode = mainFieldsTypeName
-      ? `import { createCairnClient } from '@cairn-cms/sdk';
-import type { ${mainFieldsTypeName} } from './cairn-types';
+      ? `import { createKistClient } from '@kist-cms/sdk';
+import type { ${mainFieldsTypeName} } from './kist-types';
 
 export async function fetchTypedEntries(baseUrl: string) {
-  const client = createCairnClient({ baseUrl, space: '${spaceSlug}', accessToken: 'dummy-token' });
+  const client = createKistClient({ baseUrl, space: '${spaceSlug}', accessToken: 'dummy-token' });
   const res = await client.getEntries<${mainFieldsTypeName}>({ contentType: '${mainType.apiId}', locale: 'gd', include: 2 });
   return res.items;
 }
 `
-      : `import { createCairnClient } from '@cairn-cms/sdk';
-import type * as GeneratedTypes from './cairn-types';
+      : `import { createKistClient } from '@kist-cms/sdk';
+import type * as GeneratedTypes from './kist-types';
 
 export type CheckGenerated = typeof GeneratedTypes;
 
 export async function fetchTypedEntries(baseUrl: string) {
-  const client = createCairnClient({ baseUrl, space: '${spaceSlug}', accessToken: 'dummy-token' });
+  const client = createKistClient({ baseUrl, space: '${spaceSlug}', accessToken: 'dummy-token' });
   const res = await client.getEntries({ contentType: '${mainType.apiId}', locale: 'gd', include: 2 });
   return res.items;
 }
@@ -821,14 +821,14 @@ export async function fetchTypedEntries(baseUrl: string) {
 
     const tscRes = await compileTypeScriptInTempDir(
       {
-        'cairn-types.ts': generatedSource,
+        'kist-types.ts': generatedSource,
         'consumer.ts': consumerCode,
       },
       {
         compilerOptions: {
           baseUrl: '.',
           paths: {
-            '@cairn-cms/sdk': [sdkDtsPath],
+            '@kist-cms/sdk': [sdkDtsPath],
           },
         },
       }
@@ -837,7 +837,7 @@ export async function fetchTypedEntries(baseUrl: string) {
     assert.equal(
       tscRes.ok,
       true,
-      `tsc --noEmit --strict failed on cairn typegen output (exit ${tscRes.code}):\n${tscRes.stdout}\n${tscRes.stderr}`
+      `tsc --noEmit --strict failed on kist typegen output (exit ${tscRes.code}):\n${tscRes.stdout}\n${tscRes.stderr}`
     );
   });
 
@@ -941,7 +941,7 @@ export async function fetchTypedEntries(baseUrl: string) {
   test('A13: Scheduled unpublish (now + 2s) + protected cron endpoint (401 negative & 200 positive)', async () => {
     assert.ok(
       cfg.cronSecret.length > 0,
-      'CAIRN_CRON_SECRET must be set to verify POST /api/internal/cron/publish-scheduled'
+      'KIST_CRON_SECRET must be set to verify POST /api/internal/cron/publish-scheduled'
     );
 
     const unpublishAt = new Date(Date.now() + 2000).toISOString();

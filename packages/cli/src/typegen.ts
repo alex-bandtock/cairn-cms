@@ -98,14 +98,14 @@ export async function runTypegen(argv: string[], io: TypegenIo): Promise<number>
       headers: {
         Authorization: `Bearer ${resolved.apiKey}`,
         Accept: 'application/json',
-        'User-Agent': `@cairn-cms/cli/${CLI_VERSION}`,
+        'User-Agent': `@kist-cms/cli/${CLI_VERSION}`,
       },
       signal: AbortSignal.timeout(resolved.timeoutMs),
     });
   } catch (err) {
     const errObj = err as Error & { cause?: { code?: string; message?: string } };
     const detail = errObj.cause?.code ?? errObj.cause?.message ?? errObj.message ?? String(err);
-    io.stderr.write(`Error: Failed to reach Cairn API at ${endpoint} (${detail}).\n`);
+    io.stderr.write(`Error: Failed to reach Kist API at ${endpoint} (${detail}).\n`);
     return 1;
   }
 
@@ -126,7 +126,7 @@ export async function runTypegen(argv: string[], io: TypegenIo): Promise<number>
 
     if (response.status === 401) {
       io.stderr.write(
-        `Error: Authentication failed (HTTP 401): ${apiMsg}. Check your --key / CAIRN_API_KEY.\n`,
+        `Error: Authentication failed (HTTP 401): ${apiMsg}. Check your --key / KIST_API_KEY.\n`,
       );
       return 1;
     }
@@ -148,7 +148,7 @@ export async function runTypegen(argv: string[], io: TypegenIo): Promise<number>
       return 1;
     }
 
-    io.stderr.write(`Error: Cairn API request failed (HTTP ${response.status}): ${apiMsg}.\n`);
+    io.stderr.write(`Error: Kist API request failed (HTTP ${response.status}): ${apiMsg}.\n`);
     return 1;
   }
 

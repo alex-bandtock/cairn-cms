@@ -1,6 +1,6 @@
 import { eq, sql } from 'drizzle-orm';
-import type { WebhookEvent } from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+import type { WebhookEvent } from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   auditLogs,
   contentTypes,
@@ -34,7 +34,7 @@ interface QueuedWebhook {
 const BATCH_LIMIT = 50;
 
 export async function processScheduledEntries(deps: {
-  db: CairnDb;
+  db: KistDb;
   now?: Date;
   validateForPublish?: (
     tx: DbOrTx,

@@ -124,7 +124,7 @@ export function createEmailTransport(
     async send(message) {
       const urlSegment = message.url ? ` url=${message.url}` : '';
       console.log(
-        `[cairn:email:console] to=${message.to} subject="${message.subject}"${urlSegment}`,
+        `[kist:email:console] to=${message.to} subject="${message.subject}"${urlSegment}`,
       );
       onDevEmail?.(message);
     },

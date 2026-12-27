@@ -1,6 +1,6 @@
 /**
  * Ephemeral local HTTP webhook receiver and independent HMAC-SHA256 signature verifier
- * for Cairn CMS opaque-box E2E tests.
+ * for Kist CMS opaque-box E2E tests.
  */
 
 import http from 'node:http';
@@ -23,7 +23,7 @@ function normalizeHeaders(headers = {}) {
 }
 
 /**
- * Parse a Cairn webhook timestamp header (Unix seconds, Unix ms, or ISO string) into epoch seconds.
+ * Parse a Kist webhook timestamp header (Unix seconds, Unix ms, or ISO string) into epoch seconds.
  * @param {string} rawTs
  * @returns {number | null}
  */
@@ -44,46 +44,46 @@ function parseTimestampSeconds(rawTs) {
 }
 
 /**
- * Independently verify Cairn's `X-Cairn-Signature-256` HMAC-SHA256 webhook signature.
+ * Independently verify Kist's `X-Kist-Signature-256` HMAC-SHA256 webhook signature.
  * Contract (PROJECT.md § 3):
- *   `X-Cairn-Signature-256: sha256=<HMAC-SHA256(secret, "${timestamp}.${rawBody}")>`
- *   alongside `X-Cairn-Event`, `X-Cairn-Delivery`, `X-Cairn-Timestamp`.
+ *   `X-Kist-Signature-256: sha256=<HMAC-SHA256(secret, "${timestamp}.${rawBody}")>`
+ *   alongside `X-Kist-Event`, `X-Kist-Delivery`, `X-Kist-Timestamp`.
  *
  * @param {Buffer | string} rawBody
  * @param {Record<string, string | string[] | undefined>} headers
  * @param {string} secret
  * @param {{ maxSkewSeconds?: number, throwOnFail?: boolean }} [opts]
  */
-export function verifyCairnSignature(rawBody, headers, secret, opts = {}) {
+export function verifyKistSignature(rawBody, headers, secret, opts = {}) {
   const { maxSkewSeconds = 300, throwOnFail = false } = opts;
   const h = normalizeHeaders(headers);
 
-  const actual = h['x-cairn-signature-256'] || '';
-  const event = h['x-cairn-event'] || '';
-  const deliveryId = h['x-cairn-delivery'] || '';
-  const timestamp = h['x-cairn-timestamp'] || '';
+  const actual = h['x-kist-signature-256'] || '';
+  const event = h['x-kist-event'] || '';
+  const deliveryId = h['x-kist-delivery'] || '';
+  const timestamp = h['x-kist-timestamp'] || '';
 
   const finish = (valid, reason, expected = '') => {
     const result = { valid, reason, expected, actual, event, deliveryId, timestamp };
     if (throwOnFail && !valid) {
       throw new Error(
-        `Cairn webhook signature verification failed (${reason}): expected=${expected || '<n/a>'} actual=${actual || '<missing>'} event=${event || '<missing>'} delivery=${deliveryId || '<missing>'} timestamp=${timestamp || '<missing>'}`
+        `Kist webhook signature verification failed (${reason}): expected=${expected || '<n/a>'} actual=${actual || '<missing>'} event=${event || '<missing>'} delivery=${deliveryId || '<missing>'} timestamp=${timestamp || '<missing>'}`
       );
     }
     return result;
   };
 
-  if (!actual) return finish(false, 'missing X-Cairn-Signature-256 header');
-  if (!event) return finish(false, 'missing X-Cairn-Event header');
-  if (!deliveryId) return finish(false, 'missing X-Cairn-Delivery header');
-  if (!timestamp) return finish(false, 'missing X-Cairn-Timestamp header');
+  if (!actual) return finish(false, 'missing X-Kist-Signature-256 header');
+  if (!event) return finish(false, 'missing X-Kist-Event header');
+  if (!deliveryId) return finish(false, 'missing X-Kist-Delivery header');
+  if (!timestamp) return finish(false, 'missing X-Kist-Timestamp header');
   if (!actual.startsWith('sha256=')) {
-    return finish(false, 'X-Cairn-Signature-256 does not start with sha256=');
+    return finish(false, 'X-Kist-Signature-256 does not start with sha256=');
   }
 
   const tsSec = parseTimestampSeconds(timestamp);
   if (tsSec === null) {
-    return finish(false, `unparseable X-Cairn-Timestamp '${timestamp}'`);
+    return finish(false, `unparseable X-Kist-Timestamp '${timestamp}'`);
   }
   const skew = Math.abs(Date.now() / 1000 - tsSec);
   if (skew > maxSkewSeconds) {
@@ -173,10 +173,10 @@ export async function startWebhookReceiver(opts = {}) {
         rawBodyBuffer,
         rawBody,
         jsonBody,
-        signature: normHeaders['x-cairn-signature-256'] || '',
-        event: normHeaders['x-cairn-event'] || '',
-        deliveryId: normHeaders['x-cairn-delivery'] || '',
-        timestamp: normHeaders['x-cairn-timestamp'] || '',
+        signature: normHeaders['x-kist-signature-256'] || '',
+        event: normHeaders['x-kist-event'] || '',
+        deliveryId: normHeaders['x-kist-delivery'] || '',
+        timestamp: normHeaders['x-kist-timestamp'] || '',
       };
 
       let recorded = false;

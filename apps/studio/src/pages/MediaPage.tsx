@@ -357,7 +357,7 @@ export function MediaPage() {
   return (
     <AppShell
       title="Media Library"
-      pageTitle="Media Library | Cairn Studio"
+      pageTitle="Media Library | Kist Studio"
       subtitle="Upload images and charity documents, manage WCAG alt text, and generate WebP resized URLs."
     >
       <div className="stack-lg">
@@ -438,7 +438,7 @@ export function MediaPage() {
                   </span>
                 </div>
                 {item.status === 'uploading' ? (
-                  <progress className="cairn-progress" max={100} value={item.progress} />
+                  <progress className="kist-progress" max={100} value={item.progress} />
                 ) : null}
               </div>
             ))}

@@ -4,8 +4,8 @@ import {
   contentTypeInputSchema,
   type ContentTypeInput,
   type ContentTypeUpdate,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   auditLogs,
   contentTypes,
@@ -80,7 +80,7 @@ export async function findContentTypeByIdOrApiId(
 }
 
 export async function listContentTypes(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
 ): Promise<ContentTypeDTO[]> {
   const [rows, countRows] = await Promise.all([
@@ -107,7 +107,7 @@ export async function listContentTypes(
 }
 
 export async function getContentType(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   idOrApiId: string,
 ): Promise<ContentTypeDTO> {
@@ -127,7 +127,7 @@ export async function getContentType(
 }
 
 export async function createContentType(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   input: ContentTypeInput,
   actorUserId: string,
@@ -190,7 +190,7 @@ export async function createContentType(
 }
 
 export async function updateContentType(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   idOrApiId: string,
   patch: ContentTypeUpdate,
@@ -324,7 +324,7 @@ export async function updateContentType(
 }
 
 export async function deleteContentType(
-  db: CairnDb,
+  db: KistDb,
   space: SpaceRow,
   idOrApiId: string,
   force: boolean,

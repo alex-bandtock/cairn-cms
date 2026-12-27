@@ -1,9 +1,9 @@
-import type { CairnAsset, CairnAssetLink, CairnEntry, CairnEntryLink, RichTextDocument } from '@cairn-cms/sdk';
+import type { KistAsset, KistAssetLink, KistEntry, KistEntryLink, RichTextDocument } from '@kist-cms/sdk';
 
 export type SiteLocale = 'en-GB' | 'gd';
 
-export type MaybeAsset = CairnAsset | CairnAssetLink | null | undefined;
-export type MaybeEntryRef<T> = CairnEntry<T> | CairnEntryLink | null | undefined;
+export type MaybeAsset = KistAsset | KistAssetLink | null | undefined;
+export type MaybeEntryRef<T> = KistEntry<T> | KistEntryLink | null | undefined;
 
 export interface OrgProfileFields {
   name: string;
@@ -100,16 +100,16 @@ export interface PolicyDocumentFields {
   slug: string;
   documentType: 'annual_report' | 'accounts' | 'safeguarding' | 'privacy' | 'equality' | 'governance';
   summary?: string | null;
-  documentFile: CairnAsset | CairnAssetLink;
+  documentFile: KistAsset | KistAssetLink;
   effectiveDate?: string | null;
   reviewDate?: string | null;
   financialYear?: string | null;
 }
 
-export type OrgProfileEntry = CairnEntry<OrgProfileFields>;
-export type TeamMemberEntry = CairnEntry<TeamMemberFields>;
-export type EventEntry = CairnEntry<EventFields>;
-export type NewsStoryEntry = CairnEntry<NewsStoryFields>;
-export type FundraisingAppealEntry = CairnEntry<FundraisingAppealFields>;
-export type SupportServiceEntry = CairnEntry<SupportServiceFields>;
-export type PolicyDocumentEntry = CairnEntry<PolicyDocumentFields>;
+export type OrgProfileEntry = KistEntry<OrgProfileFields>;
+export type TeamMemberEntry = KistEntry<TeamMemberFields>;
+export type EventEntry = KistEntry<EventFields>;
+export type NewsStoryEntry = KistEntry<NewsStoryFields>;
+export type FundraisingAppealEntry = KistEntry<FundraisingAppealFields>;
+export type SupportServiceEntry = KistEntry<SupportServiceFields>;
+export type PolicyDocumentEntry = KistEntry<PolicyDocumentFields>;

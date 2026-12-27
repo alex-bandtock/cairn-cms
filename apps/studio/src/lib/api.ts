@@ -55,7 +55,7 @@ export async function apiFetch<T>(path: string, options: ApiFetchOptions = {}): 
   }
 
   if (MUTATING_METHODS.has(method)) {
-    headers.set('X-Cairn-CSRF', '1');
+    headers.set('X-Kist-CSRF', '1');
   }
 
   let encodedBody: BodyInit | undefined;
@@ -119,7 +119,7 @@ export function uploadAssetWithProgress(
     const xhr = new XMLHttpRequest();
     xhr.open('POST', `/api/admin/spaces/${encodeURIComponent(spaceSlug)}/assets`, true);
     xhr.withCredentials = true;
-    xhr.setRequestHeader('X-Cairn-CSRF', '1');
+    xhr.setRequestHeader('X-Kist-CSRF', '1');
     xhr.setRequestHeader('Accept', 'application/json');
 
     xhr.upload.onprogress = (event) => {

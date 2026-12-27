@@ -335,7 +335,7 @@ describe('Tier 1 — Entries Workflow, Revisions, Scheduling & Localization', ()
   test('T1-ENTRY-05: Scheduled publish via POST /api/internal/cron/publish-scheduled (Authorization: Bearer)', async () => {
     assert.ok(
       cfg.cronSecret,
-      'CAIRN_CRON_SECRET env var must be set to run scheduled cron tests'
+      'KIST_CRON_SECRET env var must be set to run scheduled cron tests'
     );
 
     const { id } = await createEntry(plainCtApiId, { title: 'Scheduled Publish Item' }, 'sched-pub');
@@ -374,10 +374,10 @@ describe('Tier 1 — Entries Workflow, Revisions, Scheduling & Localization', ()
     assert.equal((deliveryCheck.json?.item || deliveryCheck.json)?.fields?.title, 'Scheduled Publish Item');
   });
 
-  test('T1-ENTRY-06: Scheduled unpublish via POST /api/internal/cron/publish-scheduled (X-Cairn-Cron-Secret)', async () => {
+  test('T1-ENTRY-06: Scheduled unpublish via POST /api/internal/cron/publish-scheduled (X-Kist-Cron-Secret)', async () => {
     assert.ok(
       cfg.cronSecret,
-      'CAIRN_CRON_SECRET env var must be set to run scheduled cron tests'
+      'KIST_CRON_SECRET env var must be set to run scheduled cron tests'
     );
 
     const { id } = await createEntry(plainCtApiId, { title: 'Scheduled Unpublish Item' }, 'sched-unpub');
@@ -398,9 +398,9 @@ describe('Tier 1 — Entries Workflow, Revisions, Scheduling & Localization', ()
 
     const cronClient = createAdminClient(cfg.baseUrl, { csrfMode: 'none' });
     const cronRes = await cronClient.post('/api/internal/cron/publish-scheduled', {
-      headers: { 'X-Cairn-Cron-Secret': cfg.cronSecret },
+      headers: { 'X-Kist-Cron-Secret': cfg.cronSecret },
     });
-    assertStatus(cronRes, 200, 'POST /api/internal/cron/publish-scheduled (X-Cairn-Cron-Secret)');
+    assertStatus(cronRes, 200, 'POST /api/internal/cron/publish-scheduled (X-Kist-Cron-Secret)');
 
     assert.ok(
       typeof cronRes.json?.unpublished === 'number' && cronRes.json.unpublished >= 1,

@@ -7,11 +7,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
-  CairnApiError,
-  createCairnClient,
+  KistApiError,
+  createKistClient,
   renderRichTextToHtml,
-  type CairnAsset,
-  type CairnEntry,
+  type KistAsset,
+  type KistEntry,
   type RichTextDocument,
 } from '../src/index.js';
 
@@ -40,7 +40,7 @@ function getFreePort(): Promise<number> {
 }
 
 function getBasePgUrl(): URL {
-  const raw = process.env.DATABASE_URL ?? 'postgresql://cairn:cairn@127.0.0.1:5432/cairn';
+  const raw = process.env.DATABASE_URL ?? 'postgresql://kist:kist@127.0.0.1:5432/kist';
   return new URL(raw);
 }
 
@@ -81,7 +81,7 @@ async function waitForHealthz(baseUrl: string, timeoutMs = 15_000): Promise<void
 }
 
 describe('SDK Live Integration against real seeded M2 API + PG16', () => {
-  const dbName = `cairn_test_sdk_${process.pid}_${Date.now()}`;
+  const dbName = `kist_test_sdk_${process.pid}_${Date.now()}`;
   let uploadDir = '';
   let apiBaseUrl = '';
   let apiProcess: ChildProcess | null = null;
@@ -116,7 +116,7 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
       await adminClient.end();
     }
 
-    uploadDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-sdk-uploads-'));
+    uploadDir = await mkdtemp(path.join(os.tmpdir(), 'kist-sdk-uploads-'));
     const port = await getFreePort();
     apiBaseUrl = `http://127.0.0.1:${port}`;
 
@@ -127,7 +127,7 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
       PORT: String(port),
       DATABASE_URL: testDbUrl,
       APP_URL: apiBaseUrl,
-      CAIRN_MODE: 'single-tenant',
+      KIST_MODE: 'single-tenant',
       STORAGE_DRIVER: 'local',
       UPLOAD_DIR: uploadDir,
       AUTO_MIGRATE: 'true',
@@ -194,7 +194,7 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
   });
 
   it('fetches content types, singleton org_profile, hydrated news stories, localized Gaelic events, filters, FTS, preview drafts, and live WebP media', async () => {
-    const client = createCairnClient({
+    const client = createKistClient({
       baseUrl: apiBaseUrl,
       space: 'forth-community-pantry',
       apiKey: DELIVERY_KEY,
@@ -221,7 +221,7 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
     const org = await client.getSingleton<{
       name: string;
       charityNumber: string;
-      logo: CairnAsset;
+      logo: KistAsset;
       about: RichTextDocument;
     }>('org_profile', { include: 1 });
     expect(org).not.toBeNull();
@@ -234,8 +234,8 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
     const stories = await client.getEntries<{
       title: string;
       slug: string;
-      author: CairnEntry<{ fullName: string; photo: CairnAsset }>;
-      featuredImage: CairnAsset;
+      author: KistEntry<{ fullName: string; photo: KistAsset }>;
+      featuredImage: KistAsset;
     }>('news_story', { include: 2, order: '-fields.publishDate' });
     expect(stories.total).toBe(2);
     const flagship = stories.items.find(
@@ -261,7 +261,7 @@ describe('SDK Live Integration against real seeded M2 API + PG16', () => {
     // Delivery key attempting preview=true throws 403 PREVIEW_KEY_REQUIRED
     await expect(client.getEntries('event', { preview: true })).rejects.toSatisfy(
       (err: unknown) =>
-        err instanceof CairnApiError && err.status === 403 && err.code === 'PREVIEW_KEY_REQUIRED',
+        err instanceof KistApiError && err.status === 403 && err.code === 'PREVIEW_KEY_REQUIRED',
     );
 
     // 5. Preview client via withPreview() returns draft AGM + v2 preview story headline

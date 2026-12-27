@@ -12,7 +12,7 @@ import {
   type FieldDefinition,
   type RichTextDocument,
   type RichTextNode,
-} from '@cairn-cms/shared';
+} from '@kist-cms/shared';
 import {
   assets,
   contentTypes,

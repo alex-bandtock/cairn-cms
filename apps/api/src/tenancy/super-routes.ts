@@ -8,8 +8,8 @@ import {
   spaceSlugSchema,
   validateCharityNumber,
   type CharityRegulator,
-} from '@cairn-cms/shared';
-import type { CairnDb } from '../db/index.js';
+} from '@kist-cms/shared';
+import type { KistDb } from '../db/index.js';
 import {
   apiUsageMonthly,
   assets,
@@ -159,7 +159,7 @@ function isSpaceSlugUniqueViolation(err: unknown): boolean {
 }
 
 export function createSuperAdminRoutes(deps: {
-  db: CairnDb;
+  db: KistDb;
   env: Env;
   email: EmailTransport;
 }) {
@@ -385,9 +385,9 @@ export function createSuperAdminRoutes(deps: {
       await email
         .send({
           to: result.invite.email,
-          subject: `You're invited to administer ${result.space.name} on Cairn CMS`,
+          subject: `You're invited to administer ${result.space.name} on Kist CMS`,
           url: result.invite.inviteUrl,
-          text: `Your charity space "${result.space.name}" is ready on Cairn CMS.\n\nAccept your admin invitation here (expires ${result.invite.expiresAt}):\n${result.invite.inviteUrl}`,
+          text: `Your charity space "${result.space.name}" is ready on Kist CMS.\n\nAccept your admin invitation here (expires ${result.invite.expiresAt}):\n${result.invite.inviteUrl}`,
           metadata: {
             kind: 'space_invite',
             spaceId: result.space.id,
@@ -395,7 +395,7 @@ export function createSuperAdminRoutes(deps: {
           },
         })
         .catch((err) => {
-          console.error('[cairn:email] Failed sending space invite:', err);
+          console.error('[kist:email] Failed sending space invite:', err);
         });
     }
 
@@ -684,7 +684,7 @@ export function createSuperAdminRoutes(deps: {
     await email
       .send({
         to: result.invite.email,
-        subject: `Approved: ${result.space.name} space on Cairn CMS`,
+        subject: `Approved: ${result.space.name} space on Kist CMS`,
         url: result.invite.inviteUrl,
         text: `Your charity space request for "${result.space.name}" has been approved!\n\nAccept your admin invitation to get started (valid for 7 days):\n${result.invite.inviteUrl}`,
         metadata: {
@@ -694,7 +694,7 @@ export function createSuperAdminRoutes(deps: {
         },
       })
       .catch((err) => {
-        console.error('[cairn:email] Failed sending approval email:', err);
+        console.error('[kist:email] Failed sending approval email:', err);
       });
 
     return c.json(result);

@@ -1,4 +1,4 @@
-/* Cairn CMS Charity Starter — Warm Scottish Editorial Design System (WCAG 2.1 AA/AAA) */
+/* Kist CMS Charity Starter — Warm Scottish Editorial Design System (WCAG 2.1 AA/AAA) */
 
 :root {
   color-scheme: light dark;
@@ -370,7 +370,7 @@ main {
   padding-block: 2.25rem 3.5rem;
 }
 
-.cairn-notice {
+.kist-notice {
   margin-block-end: 1.75rem;
   padding: 1rem 1.25rem;
   border-radius: var(--radius-md);
@@ -379,7 +379,7 @@ main {
   color: var(--color-ink);
 }
 
-.cairn-notice strong {
+.kist-notice strong {
   color: var(--color-ochre-text);
 }
 

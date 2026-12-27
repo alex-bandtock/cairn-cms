@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { WEBHOOK_EVENTS, type WebhookEvent } from '@cairn-cms/shared';
+import { WEBHOOK_EVENTS, type WebhookEvent } from '@kist-cms/shared';
 import { AppShell } from '../components/AppShell';
 import { ConfirmDialog } from '../components/ConfirmDialog';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
@@ -458,7 +458,7 @@ export function IntegratePage() {
 
   if (!canReadIntegrate) {
     return (
-      <AppShell title="Integrate Hub" pageTitle="Integrate Hub | Cairn Studio">
+      <AppShell title="Integrate Hub" pageTitle="Integrate Hub | Kist Studio">
         <div className="banner banner-warning" role="alert">
           <div className="banner-content">
             Your role (<code>{activeSpace?.role}</code>) does not have permission to view API
@@ -514,8 +514,8 @@ export function IntegratePage() {
   return (
     <AppShell
       title="Integrate Hub"
-      pageTitle="Integrate Hub | Cairn Studio"
-      subtitle="Connect Next.js, Astro, Eleventy, or any static site using Delivery/Preview keys, @cairn-cms/sdk, CLI typegen, and signed webhooks."
+      pageTitle="Integrate Hub | Kist Studio"
+      subtitle="Connect Next.js, Astro, Eleventy, or any static site using Delivery/Preview keys, @kist-cms/sdk, CLI typegen, and signed webhooks."
       actions={
         <a
           href={cli.openApiUrl}
@@ -632,7 +632,7 @@ export function IntegratePage() {
             <h2 style={{ margin: 0 }}>CLI Type Generation &amp; OpenAPI 3.1</h2>
             <p className="small-text muted" style={{ margin: 0 }}>
               Generate strict TypeScript interfaces directly from your live charity schema using{' '}
-              <code>@cairn-cms/cli</code>.
+              <code>@kist-cms/cli</code>.
             </p>
             <div className="stack-sm">
               <div className="row-between">
@@ -640,13 +640,13 @@ export function IntegratePage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  onClick={() => void copyText(cli.initCommand, 'cairn init command')}
+                  onClick={() => void copyText(cli.initCommand, 'kist init command')}
                 >
                   <IconCopy size={14} />
                   <span>Copy</span>
                 </button>
               </div>
-              <pre role="region" aria-label="cairn init command" tabIndex={0}>
+              <pre role="region" aria-label="kist init command" tabIndex={0}>
                 <code>{cli.initCommand}</code>
               </pre>
             </div>
@@ -656,13 +656,13 @@ export function IntegratePage() {
                 <button
                   type="button"
                   className="btn btn-ghost btn-sm"
-                  onClick={() => void copyText(cli.typegenCommand, 'cairn typegen command')}
+                  onClick={() => void copyText(cli.typegenCommand, 'kist typegen command')}
                 >
                   <IconCopy size={14} />
                   <span>Copy</span>
                 </button>
               </div>
-              <pre role="region" aria-label="cairn typegen command" tabIndex={0}>
+              <pre role="region" aria-label="kist typegen command" tabIndex={0}>
                 <code>{cli.typegenCommand}</code>
               </pre>
             </div>
@@ -675,7 +675,7 @@ export function IntegratePage() {
                 <h2 style={{ margin: 0 }}>HMAC-SHA256 Webhooks</h2>
                 <p className="small-text muted" style={{ margin: '0.2rem 0 0' }}>
                   Trigger static site rebuilds automatically with{' '}
-                  <code>X-Cairn-Signature-256</code> verification and SSRF protection.
+                  <code>X-Kist-Signature-256</code> verification and SSRF protection.
                 </p>
               </div>
               {canMutateWebhooks ? (
@@ -865,7 +865,7 @@ export function IntegratePage() {
         open={revealedKey !== null}
         onClose={() => setRevealedKey(null)}
         title="Save Your New API Key"
-        description="Save this key now — Cairn stores only a SHA-256 hash and cannot display it again."
+        description="Save this key now — Kist stores only a SHA-256 hash and cannot display it again."
         size="md"
         footer={
           <>
@@ -943,7 +943,7 @@ export function IntegratePage() {
                 type="url"
                 className="field-control"
                 required
-                placeholder="https://api.example.org/hooks/cairn"
+                placeholder="https://api.example.org/hooks/kist"
                 value={whUrl}
                 onChange={(e) => {
                   props.onChange(e);
@@ -1036,7 +1036,7 @@ export function IntegratePage() {
             </pre>
             <p className="xs-text muted" style={{ margin: 0 }}>
               Verify incoming deliveries with{' '}
-              <code>{'X-Cairn-Signature-256: sha256=HMAC_SHA256(secret, "${timestamp}.${rawBody}")'}</code>.
+              <code>{'X-Kist-Signature-256: sha256=HMAC_SHA256(secret, "${timestamp}.${rawBody}")'}</code>.
             </p>
           </div>
         ) : null}

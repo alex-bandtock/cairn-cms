@@ -1,5 +1,5 @@
 /**
- * Tier 2 BVA & Security E2E Tests — Area 9: Built SDK (`@cairn-cms/sdk`) & CLI (`@cairn-cms/cli`)
+ * Tier 2 BVA & Security E2E Tests — Area 9: Built SDK (`@kist-cms/sdk`) & CLI (`@kist-cms/cli`)
  * Test IDs: T2-SDK-01 .. T2-SDK-05, T2-CLI-01 .. T2-CLI-02 (7 tests)
  *
  * Opaque-box contract: dynamically loads built `packages/sdk/dist` and executes built
@@ -314,7 +314,7 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
   });
 
   test('T2-SDK-04: SDK cycle-safe hydrateIncludes resolves circular A -> B -> A cleanly in < 2000ms', async () => {
-    assert.equal(typeof sdk.createCairnClient, 'function', 'SDK must export createCairnClient');
+    assert.equal(typeof sdk.createKistClient, 'function', 'SDK must export createKistClient');
 
     const ctApiId = uniqueApiId('sdk_cycle');
     assertStatus(
@@ -374,7 +374,7 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
       'Publish Entry B'
     );
 
-    const client = sdk.createCairnClient({
+    const client = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space: spaceSlug,
       accessToken: keys.deliveryKey,
@@ -395,14 +395,14 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
   });
 
   test('T2-SDK-05: SDK rejects with structured 404/401 errors and getImageUrl omits undefined/NaN', async () => {
-    const client = sdk.createCairnClient({
+    const client = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space: spaceSlug,
       accessToken: keys.deliveryKey,
     });
 
-    // (a) Single-resource 404 returns null (documented @cairn-cms/sdk contract)
-    //     AND collection endpoint on nonexistent space rejects with structured 404 CairnApiError
+    // (a) Single-resource 404 returns null (documented @kist-cms/sdk contract)
+    //     AND collection endpoint on nonexistent space rejects with structured 404 KistApiError
     const missingEntry = await client.getEntry('00000000-0000-4000-8000-000000000000');
     assert.equal(
       missingEntry,
@@ -410,7 +410,7 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
       `Expected getEntry(missingUuid) to return null on HTTP 404, got: ${JSON.stringify(missingEntry)}`
     );
 
-    const missingSpaceClient = sdk.createCairnClient({
+    const missingSpaceClient = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space: 'nonexistent-space-e2e-404',
       accessToken: keys.deliveryKey,
@@ -422,17 +422,17 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
         assert.equal(status, 404, `Expected structured 404 error, got: ${err?.message || err}`);
         assert.ok(
           typeof err?.code === 'string' && err.code.length > 0,
-          `Expected non-empty error code on 404 CairnApiError, got: ${JSON.stringify(err?.code)}`
+          `Expected non-empty error code on 404 KistApiError, got: ${JSON.stringify(err?.code)}`
         );
         return true;
       }
     );
 
     // (b) 401 structured error with invalid key
-    const badClient = sdk.createCairnClient({
+    const badClient = sdk.createKistClient({
       baseUrl: cfg.baseUrl,
       space: spaceSlug,
-      accessToken: 'cairn_sdk_invalid_key_999',
+      accessToken: 'kist_sdk_invalid_key_999',
     });
     await assert.rejects(
       () => badClient.getEntries(),
@@ -476,8 +476,8 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
     }
   });
 
-  test('T2-CLI-01: cairn typegen exits non-zero with stderr on missing args, bad token, and unreachable URL without creating file', async () => {
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-t2-cli-typegen-'));
+  test('T2-CLI-01: kist typegen exits non-zero with stderr on missing args, bad token, and unreachable URL without creating file', async () => {
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kist-t2-cli-typegen-'));
     try {
       // (a) Missing required flags
       const missingArgs = await cli.runCli(['typegen'], { cwd: tmpDir, timeoutMs: 15000 });
@@ -539,10 +539,10 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
     }
   });
 
-  test('T2-CLI-02: cairn --help prints commands, unknown command exits non-zero, and repeated init --yes stays clean', async () => {
+  test('T2-CLI-02: kist --help prints commands, unknown command exits non-zero, and repeated init --yes stays clean', async () => {
     // (a) --help
     const helpRes = await cli.runCli(['--help'], { timeoutMs: 15000 });
-    assert.equal(helpRes.code, 0, `cairn --help must exit 0, stderr=${helpRes.stderr}`);
+    assert.equal(helpRes.code, 0, `kist --help must exit 0, stderr=${helpRes.stderr}`);
     assert.match(helpRes.stdout, /typegen/i, 'Help output must mention typegen');
     assert.match(helpRes.stdout, /init/i, 'Help output must mention init');
 
@@ -550,21 +550,21 @@ describe('Tier 2 BVA & Security — 09 SDK & CLI', () => {
     const bogusRes = await cli.runCli(['bogus-cmd'], { timeoutMs: 15000 });
     assert.notEqual(bogusRes.code, 0, 'Unknown CLI command must exit non-zero');
 
-    // (c) Repeated `cairn init --yes` in the same temp directory
-    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'cairn-t2-cli-init-'));
+    // (c) Repeated `kist init --yes` in the same temp directory
+    const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'kist-t2-cli-init-'));
     try {
       const firstInit = await cli.runCli(['init', '--yes'], { cwd: tmpDir, timeoutMs: 15000 });
       assert.equal(
         firstInit.code,
         0,
-        `First cairn init --yes must exit 0, stderr=${firstInit.stderr}`
+        `First kist init --yes must exit 0, stderr=${firstInit.stderr}`
       );
 
       const secondInit = await cli.runCli(['init', '--yes'], { cwd: tmpDir, timeoutMs: 15000 });
       assert.equal(
         secondInit.code,
         0,
-        `Second cairn init --yes must exit cleanly without crash, stderr=${secondInit.stderr}`
+        `Second kist init --yes must exit cleanly without crash, stderr=${secondInit.stderr}`
       );
       assert.doesNotMatch(
         secondInit.stderr,

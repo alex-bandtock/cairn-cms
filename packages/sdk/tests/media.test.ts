@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { getImageUrl } from '../src/media.js';
-import type { CairnAsset, ImageFit, ImageFormat } from '../src/types.js';
+import type { KistAsset, ImageFit, ImageFormat } from '../src/types.js';
 
-const sampleAsset: CairnAsset = {
+const sampleAsset: KistAsset = {
   sys: {
     id: 'a1',
     filename: 'leith-pantry-hero.png',

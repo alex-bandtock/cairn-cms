@@ -1,7 +1,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { RichTextDocument } from '@cairn-cms/shared';
+import type { RichTextDocument } from '@kist-cms/shared';
 import type { AdminEntryDTO, AssetDTO, ContentTypeDTO } from '../lib/types';
 import { AltTextAuditBanner } from './AltTextAuditBanner';
 import { LiveAnnouncerProvider } from './LiveAnnouncer';

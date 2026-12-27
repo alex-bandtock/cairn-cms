@@ -2,7 +2,7 @@ import React, { useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
-import { CairnEmblem, IconAlert, IconCheck } from '../components/Icons';
+import { KistEmblem, IconAlert, IconCheck } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { useAuth } from '../context/AuthContext';
 import { apiFetch, StudioApiError } from '../lib/api';
@@ -10,7 +10,7 @@ import { isSafeRedirectPath } from '../lib/format';
 import type { AuthUserDTO, UserSpaceDTO } from '../lib/types';
 
 export function LoginPage() {
-  usePageTitle('Sign In | Cairn Studio');
+  usePageTitle('Sign In | Kist Studio');
   const { status, user, hydrateSession } = useAuth();
   const { announce } = useLiveAnnouncer();
   const navigate = useNavigate();
@@ -41,7 +41,7 @@ export function LoginPage() {
     oauthErrorParam === 'oauth_denied'
       ? 'Google sign-in was cancelled or denied.'
       : oauthErrorParam === 'account_not_found'
-        ? 'No Cairn account exists for that Google email address. Ask an administrator for an invite.'
+        ? 'No Kist account exists for that Google email address. Ask an administrator for an invite.'
         : null;
 
   const handlePasswordLogin = async (e: React.FormEvent) => {
@@ -112,9 +112,9 @@ export function LoginPage() {
     <div className="auth-shell">
       <main id="main-content" className="auth-card">
         <div className="auth-brand">
-          <CairnEmblem size={34} />
+          <KistEmblem size={34} />
           <div>
-            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Sign in to Cairn</h1>
+            <h1 style={{ margin: 0, fontSize: '1.55rem' }}>Sign in to Kist</h1>
             <p className="muted small-text" style={{ margin: 0 }}>
               Warm, calm content publishing for UK charities.
             </p>

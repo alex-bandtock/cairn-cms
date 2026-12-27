@@ -1,9 +1,9 @@
 import type {
-  CairnAsset,
-  CairnAssetLink,
-  CairnEntry,
-  CairnEntryLink,
-  CairnIncludes,
+  KistAsset,
+  KistAssetLink,
+  KistEntry,
+  KistEntryLink,
+  KistIncludes,
 } from './types.js';
 
 const hasOwn = Object.prototype.hasOwnProperty;
@@ -16,7 +16,7 @@ function isPlainObject(value: unknown): value is Record<string, unknown> {
   return proto === Object.prototype || proto === null;
 }
 
-function isEntryLink(value: unknown): value is CairnEntryLink {
+function isEntryLink(value: unknown): value is KistEntryLink {
   if (!isPlainObject(value)) return false;
   return (
     value._type === 'entry' &&
@@ -26,7 +26,7 @@ function isEntryLink(value: unknown): value is CairnEntryLink {
   );
 }
 
-function isAssetLink(value: unknown): value is CairnAssetLink {
+function isAssetLink(value: unknown): value is KistAssetLink {
   if (!isPlainObject(value)) return false;
   return (
     value._type === 'asset' &&
@@ -36,13 +36,13 @@ function isAssetLink(value: unknown): value is CairnAssetLink {
   );
 }
 
-function isCairnEntry(value: unknown): value is CairnEntry {
+function isKistEntry(value: unknown): value is KistEntry {
   if (!isPlainObject(value)) return false;
   if (!isPlainObject(value.sys) || !isPlainObject(value.fields)) return false;
   return typeof value.sys.id === 'string' && typeof value.sys.contentType === 'string';
 }
 
-function cloneAsset(asset: CairnAsset): CairnAsset {
+function cloneAsset(asset: KistAsset): KistAsset {
   return {
     ...asset,
     sys: { ...asset.sys },
@@ -50,7 +50,7 @@ function cloneAsset(asset: CairnAsset): CairnAsset {
   };
 }
 
-function cloneEntrySys(sys: CairnEntry['sys']): CairnEntry['sys'] {
+function cloneEntrySys(sys: KistEntry['sys']): KistEntry['sys'] {
   return {
     ...sys,
     ...(sys.resolvedLocales ? { resolvedLocales: { ...sys.resolvedLocales } } : {}),
@@ -61,8 +61,8 @@ const MAX_OBJECT_DEPTH = 64;
 
 function hydrateValue(
   value: unknown,
-  entriesMap: Record<string, CairnEntry>,
-  assetsMap: Record<string, CairnAsset>,
+  entriesMap: Record<string, KistEntry>,
+  assetsMap: Record<string, KistAsset>,
   depth: number,
   maxDepth: number,
   ancestors: ReadonlySet<string>,
@@ -108,7 +108,7 @@ function hydrateValue(
       return { _type: 'entry', id };
     }
     const target = entriesMap[id];
-    if (!target || !isCairnEntry(target)) {
+    if (!target || !isKistEntry(target)) {
       return { _type: 'entry', id };
     }
     const nextAncestors = new Set(ancestors);
@@ -146,8 +146,8 @@ function hydrateValue(
     return cloneAsset(target);
   }
 
-  // Root or nested CairnEntry object
-  if (isCairnEntry(value)) {
+  // Root or nested KistEntry object
+  if (isKistEntry(value)) {
     const nextAncestors = new Set(ancestors);
     nextAncestors.add(value.sys.id);
     activeObjects.add(value);
@@ -203,7 +203,7 @@ function hydrateValue(
  */
 export function hydrateIncludes<T>(
   data: T,
-  includes?: CairnIncludes | null,
+  includes?: KistIncludes | null,
   maxDepth = 2,
 ): T {
   if (data === null || data === undefined || typeof data !== 'object') {

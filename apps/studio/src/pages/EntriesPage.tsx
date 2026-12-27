@@ -266,7 +266,7 @@ export function EntriesPage() {
   return (
     <AppShell
       title={pageHeading}
-      pageTitle={`${pageHeading} | Cairn Studio`}
+      pageTitle={`${pageHeading} | Kist Studio`}
       subtitle={
         activeType?.description ??
         'Create, translate, review, schedule, and publish content across your charity space.'

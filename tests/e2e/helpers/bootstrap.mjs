@@ -16,7 +16,7 @@ import {
 import { uniqueSlug } from './fixtures.mjs';
 
 /**
- * Authenticate an Admin client against a Cairn instance using strictly public auth endpoints:
+ * Authenticate an Admin client against a Kist instance using strictly public auth endpoints:
  * `GET /api/auth/status` -> `POST /api/auth/setup` (if `needsSetup`) else `POST /api/auth/login`
  * -> `GET /api/auth/me`.
  *
@@ -70,7 +70,7 @@ export async function ensureAuthenticatedAdmin(baseUrl, creds = {}) {
 }
 
 /**
- * Authenticate a Super-Admin client against the `CAIRN_MODE=multi-tenant` instance.
+ * Authenticate a Super-Admin client against the `KIST_MODE=multi-tenant` instance.
  * Asserts the instance reports `mode === 'multi-tenant'` and the user holds super-admin privileges.
  *
  * @param {string} [multiTenantUrl]
@@ -81,7 +81,7 @@ export async function ensureMultiTenantSuperAdmin(multiTenantUrl, creds = {}) {
   const targetUrl = multiTenantUrl || cfg.multiTenantUrl || cfg.baseUrl;
   const email = creds.email || cfg.superAdminEmail;
   const password = creds.password || cfg.superAdminPassword;
-  const name = creds.name || 'Cairn Super Admin';
+  const name = creds.name || 'Kist Super Admin';
 
   const client = createAdminClient(targetUrl);
 
@@ -176,7 +176,7 @@ export async function createEphemeralApiKeys(adminClient, spaceSlug, prefix = 'e
 
 /**
  * LIFO cleanup registry for `after()` / `finally` hooks.
- * Respects `CAIRN_SKIP_CLEANUP=true` and isolates teardown errors so primary failures remain visible.
+ * Respects `KIST_SKIP_CLEANUP=true` and isolates teardown errors so primary failures remain visible.
  */
 export function createCleanupRegistry() {
   /** @type {Array<{ fn: () => Promise<void> | void, label: string }>} */

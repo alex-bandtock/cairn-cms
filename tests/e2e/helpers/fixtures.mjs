@@ -722,7 +722,7 @@ export const SQLI_PROBES = Object.freeze([
 ]);
 
 /**
- * Build a Content Type payload exercising all 12 canonical Cairn field types.
+ * Build a Content Type payload exercising all 12 canonical Kist field types.
  * @param {string} apiId
  * @param {string} name
  * @param {string} [refTargetApiId]
@@ -742,7 +742,7 @@ export function createAllTwelveFieldsContentType(apiId, name, refTargetApiId) {
   return {
     apiId,
     name,
-    description: 'E2E content type covering all 12 canonical Cairn field types',
+    description: 'E2E content type covering all 12 canonical Kist field types',
     isSingleton: false,
     fields: [
       {
@@ -895,5 +895,5 @@ export function uniqueEmail(prefix = 'user') {
     .toLowerCase()
     .replace(/[^a-z0-9._-]+/g, '')
     .slice(0, 24);
-  return `${clean || 'user'}.${shortRunToken()}.${nextSeq()}@e2e.cairn.invalid`;
+  return `${clean || 'user'}.${shortRunToken()}.${nextSeq()}@e2e.kist.invalid`;
 }

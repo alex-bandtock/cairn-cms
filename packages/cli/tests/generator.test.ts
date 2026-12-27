@@ -17,9 +17,9 @@ const sdkDistTypes = path.resolve(cliRoot, '../sdk/dist/index.d.ts');
 const tscBin = path.resolve(cliRoot, 'node_modules/.bin/tsc');
 
 async function assertTypeChecksStrict(tsCode: string): Promise<void> {
-  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'cairn-cli-tsc-'));
+  const tmpDir = await mkdtemp(path.join(os.tmpdir(), 'kist-cli-tsc-'));
   try {
-    const generatedFile = path.join(tmpDir, 'cairn.types.ts');
+    const generatedFile = path.join(tmpDir, 'kist.types.ts');
     const tsconfigFile = path.join(tmpDir, 'tsconfig.json');
     await writeFile(generatedFile, tsCode, 'utf8');
     await writeFile(
@@ -36,10 +36,10 @@ async function assertTypeChecksStrict(tsCode: string): Promise<void> {
             noEmit: true,
             skipLibCheck: true,
             paths: {
-              '@cairn-cms/sdk': [sdkDistTypes],
+              '@kist-cms/sdk': [sdkDistTypes],
             },
           },
-          files: ['./cairn.types.ts'],
+          files: ['./kist.types.ts'],
         },
         null,
         2,
@@ -257,20 +257,20 @@ describe('generateTypesFromContentTypes', () => {
 
     const { code } = generateTypesFromContentTypes(schema);
 
-    expect(code).toContain("import type { CairnAsset, CairnEntry, RichTextDocument } from '@cairn-cms/sdk';");
+    expect(code).toContain("import type { KistAsset, KistEntry, RichTextDocument } from '@kist-cms/sdk';");
     expect(code).toContain('shortText: string;');
     expect(code).toContain('longText?: string | null;');
     expect(code).toContain('richText: RichTextDocument;');
     expect(code).toContain('amount: number;');
     expect(code).toContain('flag?: boolean | null;');
     expect(code).toContain('publishedOn: string;');
-    expect(code).toContain('hero: CairnAsset;');
-    expect(code).toContain('gallery?: CairnAsset[] | null;');
-    expect(code).toContain('singleRef: CairnEntry<TargetItemFields>;');
+    expect(code).toContain('hero: KistAsset;');
+    expect(code).toContain('gallery?: KistAsset[] | null;');
+    expect(code).toContain('singleRef: KistEntry<TargetItemFields>;');
     expect(code).toContain(
-      'multiRef?: Array<CairnEntry<Record<string, unknown>> | CairnEntry<TargetItemFields>> | null;',
+      'multiRef?: Array<KistEntry<Record<string, unknown>> | KistEntry<TargetItemFields>> | null;',
     );
-    expect(code).toContain('anyRef?: CairnEntry<Record<string, unknown>> | null;');
+    expect(code).toContain('anyRef?: KistEntry<Record<string, unknown>> | null;');
     expect(code).toContain('singleSelect: "a\\"b" | "line\\nbreak";');
     expect(code).toContain('multiSelect?: Array<"one" | "two"> | null;');
     expect(code).toContain('slug: string;');
@@ -315,14 +315,14 @@ describe('generateTypesFromContentTypes', () => {
 
   it('tree-shakes unused SDK imports and produces byte-for-byte deterministic output', () => {
     const emptyRes = generateTypesFromContentTypes([]);
-    expect(emptyRes.code).not.toContain('@cairn-cms/sdk');
-    expect(emptyRes.code).toContain('export type CairnSingletonId = never;');
+    expect(emptyRes.code).not.toContain('@kist-cms/sdk');
+    expect(emptyRes.code).toContain('export type KistSingletonId = never;');
 
     const textOnly = generateTypesFromContentTypes([
       { apiId: 'note', fields: [{ id: 'title', type: 'short_text', required: true }] },
     ]);
-    expect(textOnly.code).toContain("import type { CairnEntry } from '@cairn-cms/sdk';");
-    expect(textOnly.code).not.toContain('CairnAsset');
+    expect(textOnly.code).toContain("import type { KistEntry } from '@kist-cms/sdk';");
+    expect(textOnly.code).not.toContain('KistAsset');
     expect(textOnly.code).not.toContain('RichTextDocument');
 
     const a = generateTypesFromContentTypes(SEVEN_BLUEPRINTS);
@@ -334,46 +334,46 @@ describe('generateTypesFromContentTypes', () => {
     const { code, contentTypesCount } = generateTypesFromContentTypes(SEVEN_BLUEPRINTS);
     expect(contentTypesCount).toBe(7);
     expect(code).toContain('export interface OrgProfileFields');
-    expect(code).toContain('export type CairnSingletonId = "org_profile";');
+    expect(code).toContain('export type KistSingletonId = "org_profile";');
     await assertTypeChecksStrict(code);
   });
 
-  it('disambiguates suffixed symbol collisions such as apiId "cairn" alongside "cairn_model" and passes strict tsc', async () => {
+  it('disambiguates suffixed symbol collisions such as apiId "kist" alongside "kist_model" and passes strict tsc', async () => {
     const colliding: ContentTypeInput[] = [
       {
-        apiId: 'cairn',
-        name: 'Cairn Brand',
+        apiId: 'kist',
+        name: 'Kist Brand',
         fields: [
           { id: 'title', type: 'short_text', required: true },
           {
             id: 'related',
             type: 'reference',
             required: false,
-            validations: { allowedContentTypes: ['cairn', 'cairn_model'] },
+            validations: { allowedContentTypes: ['kist', 'kist_model'] },
           },
         ],
       },
       {
-        apiId: 'cairn_model',
-        name: 'Cairn Model',
+        apiId: 'kist_model',
+        name: 'Kist Model',
         fields: [{ id: 'label', type: 'short_text', required: true }],
       },
       {
-        apiId: 'cairn-',
-        name: 'Cairn Trailing Hyphen',
+        apiId: 'kist-',
+        name: 'Kist Trailing Hyphen',
         fields: [{ id: 'slug', type: 'slug', required: true }],
       },
     ];
 
     const { code, contentTypesCount } = generateTypesFromContentTypes(colliding);
     expect(contentTypesCount).toBe(3);
-    expect(code).not.toContain('export type CairnEntry =');
-    expect(code).toContain('export interface CairnModelFields');
-    expect(code).toContain('export type CairnModelEntry = CairnEntry<CairnModelFields>;');
-    expect(code).toContain('export interface CairnModel2Fields');
-    expect(code).toContain('export type CairnModel2Entry = CairnEntry<CairnModel2Fields>;');
-    expect(code).toContain('export interface CairnModel3Fields');
-    expect(code).toContain('export type CairnModel3Entry = CairnEntry<CairnModel3Fields>;');
+    expect(code).not.toContain('export type KistEntry =');
+    expect(code).toContain('export interface KistModelFields');
+    expect(code).toContain('export type KistModelEntry = KistEntry<KistModelFields>;');
+    expect(code).toContain('export interface KistModel2Fields');
+    expect(code).toContain('export type KistModel2Entry = KistEntry<KistModel2Fields>;');
+    expect(code).toContain('export interface KistModel3Fields');
+    expect(code).toContain('export type KistModel3Entry = KistEntry<KistModel3Fields>;');
 
     await assertTypeChecksStrict(code);
   });
@@ -411,11 +411,11 @@ describe('generateTypesFromContentTypes', () => {
     expect(contentTypesCount).toBe(2);
     expect(totalFields).toBe(2);
     expect(code).toContain('export interface StoryFields');
-    expect(code).toContain('export type StoryEntry = CairnEntry<StoryFields>;');
+    expect(code).toContain('export type StoryEntry = KistEntry<StoryFields>;');
     expect(code).not.toContain('Story2Entry');
     expect(code.match(/"story": StoryEntry;/g)?.length).toBe(1);
     expect(code.match(/"story": StoryFields;/g)?.length).toBe(1);
-    expect(code).toContain('export type CairnSingletonId = "org_profile";');
+    expect(code).toContain('export type KistSingletonId = "org_profile";');
 
     await assertTypeChecksStrict(code);
   });
