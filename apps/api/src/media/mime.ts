@@ -142,26 +142,546 @@ function decodeStrictUtf8(buf: Buffer): string | null {
   }
 }
 
+const XML_CONTROL_CHAR_RE = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
+const XML_PROLOG_RE =
+  /^<\?xml\s+version=(?:"1\.[01]"|'1\.[01]')(?:\s+encoding=(?:"[A-Za-z0-9._-]+"|'[A-Za-z0-9._-]+'))?(?:\s+standalone=(?:"(?:yes|no)"|'(?:yes|no)'))?\s*\?>$/i;
+const ASCII_TAG_NAME_RE = /^[A-Za-z]+$/;
+const ASCII_ATTR_NAME_RE = /^[A-Za-z0-9:-]+$/;
+const LOCAL_FRAGMENT_RE = /^#[A-Za-z_][A-Za-z0-9_.:-]*$/;
+const SVG_ID_RE = /^[A-Za-z_][A-Za-z0-9_.:-]*$/;
+const LOCAL_URL_FUNC_RE = /^url\(\s*#[A-Za-z_][A-Za-z0-9_.:-]*\s*\)$/i;
+const STATIC_COLOR_FUNC_RE = /^(?:rgb|rgba|hsl|hsla)\([0-9.,%\s/+-]+\)$/i;
+const SVG_TRANSFORM_CHARS_RE = /^[a-zA-Z0-9\s(),.+-]+$/;
+const SVG_TRANSFORM_FORBIDDEN_RE = /(?:url|expression)/i;
+const DANGEROUS_ATTR_SCHEME_RE = /(?:javascript|vbscript|data):/i;
+
+const ALLOWED_SVG_ELEMENTS = new Set([
+  'svg',
+  'g',
+  'path',
+  'rect',
+  'circle',
+  'ellipse',
+  'line',
+  'polyline',
+  'polygon',
+  'defs',
+  'lineargradient',
+  'radialgradient',
+  'stop',
+  'clippath',
+  'mask',
+  'pattern',
+  'title',
+  'desc',
+  'text',
+  'tspan',
+  'view',
+  'symbol',
+  'use',
+]);
+
+const ALLOWED_SVG_ATTRIBUTES = new Set([
+  // XML / SVG namespace & language
+  'xmlns',
+  'xmlns:xlink',
+  'xml:space',
+  'xml:lang',
+  // Core & Geometry
+  'id',
+  'class',
+  'version',
+  'width',
+  'height',
+  'viewbox',
+  'preserveaspectratio',
+  'x',
+  'y',
+  'x1',
+  'y1',
+  'x2',
+  'y2',
+  'cx',
+  'cy',
+  'r',
+  'rx',
+  'ry',
+  'd',
+  'points',
+  'transform',
+  'pathlength',
+  // Static Presentation (NO style)
+  'fill',
+  'fill-opacity',
+  'fill-rule',
+  'stroke',
+  'stroke-width',
+  'stroke-linecap',
+  'stroke-linejoin',
+  'stroke-miterlimit',
+  'stroke-dasharray',
+  'stroke-dashoffset',
+  'stroke-opacity',
+  'opacity',
+  'color',
+  'display',
+  'visibility',
+  'overflow',
+  'font-family',
+  'font-size',
+  'font-weight',
+  'font-style',
+  'text-anchor',
+  'dominant-baseline',
+  'letter-spacing',
+  'word-spacing',
+  'dx',
+  'dy',
+  'rotate',
+  'textlength',
+  'lengthadjust',
+  // Gradients, patterns, clips, masks
+  'offset',
+  'stop-color',
+  'stop-opacity',
+  'gradientunits',
+  'gradienttransform',
+  'spreadmethod',
+  'fx',
+  'fy',
+  'fr',
+  'patternunits',
+  'patterncontentunits',
+  'patterntransform',
+  'clip-path',
+  'clip-rule',
+  'clippathunits',
+  'mask',
+  'maskunits',
+  'maskcontentunits',
+  // Accessibility
+  'role',
+  'aria-label',
+  'aria-labelledby',
+  'aria-describedby',
+  'aria-hidden',
+  'focusable',
+  // Local fragment references (strictly restricted below)
+  'href',
+  'xlink:href',
+]);
+
+const HREF_ALLOWED_ELEMENTS = new Set([
+  'use',
+  'lineargradient',
+  'radialgradient',
+  'pattern',
+]);
+
+const PAINT_OR_REF_ATTRS = new Set(['fill', 'stroke', 'clip-path', 'mask']);
+const COLOR_ONLY_ATTRS = new Set(['color', 'stop-color']);
+const TRANSFORM_ATTRS = new Set([
+  'transform',
+  'gradienttransform',
+  'patterntransform',
+]);
+
+function isXmlSpace(ch: string): boolean {
+  return ch === ' ' || ch === '\t' || ch === '\n' || ch === '\r';
+}
+
+function decodeXmlEntities(text: string): string {
+  if (!text.includes('&')) return text;
+  let current = text;
+  for (let pass = 0; pass < 3; pass += 1) {
+    const next = current
+      .replace(/&#x([0-9a-fA-F]+);?/gi, (_, hex: string) => {
+        const cp = Number.parseInt(hex, 16);
+        if (
+          !Number.isFinite(cp) ||
+          cp <= 0 ||
+          cp > 0x10ffff ||
+          (cp >= 0xd800 && cp <= 0xdfff)
+        ) {
+          return '\u0000';
+        }
+        return String.fromCodePoint(cp);
+      })
+      .replace(/&#(\d+);?/g, (_, dec: string) => {
+        const cp = Number.parseInt(dec, 10);
+        if (
+          !Number.isFinite(cp) ||
+          cp <= 0 ||
+          cp > 0x10ffff ||
+          (cp >= 0xd800 && cp <= 0xdfff)
+        ) {
+          return '\u0000';
+        }
+        return String.fromCodePoint(cp);
+      })
+      .replace(/&colon;/gi, ':')
+      .replace(/&tab;/gi, '\t')
+      .replace(/&newline;/gi, '\n')
+      .replace(/&quot;/gi, '"')
+      .replace(/&apos;/gi, "'")
+      .replace(/&lt;/gi, '<')
+      .replace(/&gt;/gi, '>')
+      .replace(/&amp;/gi, '&');
+    if (next === current) break;
+    current = next;
+  }
+  return current;
+}
+
+function consumeXmlComment(s: string, start: number): number {
+  const end = s.indexOf('-->', start + 4);
+  if (end === -1) return -1;
+  const body = s.slice(start + 4, end);
+  if (body.includes('--') || body.endsWith('-')) return -1;
+  return end + 3;
+}
+
+function isUnsafeSvgAttributeValue(
+  tagLower: string,
+  attrLower: string,
+  rawVal: string,
+): boolean {
+  const decodedVal = rawVal.includes('&') ? decodeXmlEntities(rawVal) : rawVal;
+  if (XML_CONTROL_CHAR_RE.test(decodedVal)) {
+    return true;
+  }
+
+  if (attrLower === 'xmlns') {
+    return (
+      tagLower !== 'svg' ||
+      rawVal.trim() !== 'http://www.w3.org/2000/svg' ||
+      decodedVal.trim() !== 'http://www.w3.org/2000/svg'
+    );
+  }
+
+  if (attrLower === 'xmlns:xlink') {
+    return (
+      tagLower !== 'svg' ||
+      rawVal.trim() !== 'http://www.w3.org/1999/xlink' ||
+      decodedVal.trim() !== 'http://www.w3.org/1999/xlink'
+    );
+  }
+
+  if (attrLower === 'href' || attrLower === 'xlink:href') {
+    if (!HREF_ALLOWED_ELEMENTS.has(tagLower)) {
+      return true;
+    }
+    return (
+      !LOCAL_FRAGMENT_RE.test(rawVal) || !LOCAL_FRAGMENT_RE.test(decodedVal)
+    );
+  }
+
+  if (PAINT_OR_REF_ATTRS.has(attrLower)) {
+    if (
+      rawVal.includes('\\') ||
+      rawVal.includes('&') ||
+      rawVal.includes('/*') ||
+      rawVal.includes('*/') ||
+      rawVal.includes(':')
+    ) {
+      return true;
+    }
+    const trimmed = rawVal.trim();
+    if (trimmed.includes('(') || trimmed.includes(')')) {
+      return (
+        !LOCAL_URL_FUNC_RE.test(trimmed) && !STATIC_COLOR_FUNC_RE.test(trimmed)
+      );
+    }
+    return false;
+  }
+
+  if (COLOR_ONLY_ATTRS.has(attrLower)) {
+    if (
+      rawVal.includes('\\') ||
+      rawVal.includes('&') ||
+      rawVal.includes('/*') ||
+      rawVal.includes('*/') ||
+      rawVal.includes(':')
+    ) {
+      return true;
+    }
+    const trimmed = rawVal.trim();
+    if (trimmed.includes('(') || trimmed.includes(')')) {
+      return !STATIC_COLOR_FUNC_RE.test(trimmed);
+    }
+    return false;
+  }
+
+  if (TRANSFORM_ATTRS.has(attrLower)) {
+    return (
+      rawVal.includes('\\') ||
+      rawVal.includes('&') ||
+      !SVG_TRANSFORM_CHARS_RE.test(rawVal) ||
+      SVG_TRANSFORM_FORBIDDEN_RE.test(rawVal)
+    );
+  }
+
+  if (attrLower === 'id') {
+    return !SVG_ID_RE.test(rawVal) || !SVG_ID_RE.test(decodedVal);
+  }
+
+  if (
+    DANGEROUS_ATTR_SCHEME_RE.test(rawVal) ||
+    DANGEROUS_ATTR_SCHEME_RE.test(decodedVal) ||
+    DANGEROUS_ATTR_SCHEME_RE.test(decodedVal.replace(/\s+/g, ''))
+  ) {
+    return true;
+  }
+
+  return false;
+}
+
+/**
+ * Strictly O(n) single-pass structural allowlist validator for static SVGs.
+ * Returns `true` if the document is malformed or contains any non-allowlisted
+ * element, attribute, active content, CSS (<style>/style="..."), CDATA, DTD,
+ * processing instruction, or external reference.
+ */
+export function hasUnsafeSvgContent(text: string): boolean {
+  const s = text.startsWith('\uFEFF') ? text.slice(1) : text;
+  const n = s.length;
+  if (n === 0 || XML_CONTROL_CHAR_RE.test(s)) {
+    return true;
+  }
+
+  let i = 0;
+  while (i < n && isXmlSpace(s[i]!)) i += 1;
+
+  // Optional single leading <?xml ...?> prolog before any comments or root <svg>
+  if (s.startsWith('<?', i)) {
+    const end = s.indexOf('?>', i + 2);
+    if (end === -1) return true;
+    const prolog = s.slice(i, end + 2);
+    if (!XML_PROLOG_RE.test(prolog)) return true;
+    i = end + 2;
+  }
+
+  const stack: string[] = [];
+  let seenRoot = false;
+  let rootClosed = false;
+
+  while (i < n) {
+    if (rootClosed) {
+      if (isXmlSpace(s[i]!)) {
+        i += 1;
+        continue;
+      }
+      if (s.startsWith('<!--', i)) {
+        const next = consumeXmlComment(s, i);
+        if (next === -1) return true;
+        i = next;
+        continue;
+      }
+      return true;
+    }
+
+    if (!seenRoot) {
+      if (isXmlSpace(s[i]!)) {
+        i += 1;
+        continue;
+      }
+      if (s.startsWith('<!--', i)) {
+        const next = consumeXmlComment(s, i);
+        if (next === -1) return true;
+        i = next;
+        continue;
+      }
+      if (s[i] !== '<') return true;
+    }
+
+    if (s[i] !== '<') {
+      const nextLt = s.indexOf('<', i);
+      const textEnd = nextLt === -1 ? n : nextLt;
+      if (s.slice(i, textEnd).includes(']]>')) {
+        return true;
+      }
+      i = textEnd;
+      continue;
+    }
+
+    // Well-formed XML comments outside tags
+    if (s.startsWith('<!--', i)) {
+      const next = consumeXmlComment(s, i);
+      if (next === -1) return true;
+      i = next;
+      continue;
+    }
+
+    // Reject ALL declarations (<!DOCTYPE, <!ENTITY, <![CDATA[, etc.) and PIs (<?...?>)
+    if (s.startsWith('<!', i) || s.startsWith('<?', i)) {
+      return true;
+    }
+
+    // Closing tag: </name>
+    if (s.startsWith('</', i)) {
+      let j = i + 2;
+      const nameStart = j;
+      while (j < n && !isXmlSpace(s[j]!) && s[j] !== '>') {
+        j += 1;
+      }
+      const closeName = s.slice(nameStart, j);
+      if (closeName.length === 0 || !ASCII_TAG_NAME_RE.test(closeName)) {
+        return true;
+      }
+      while (j < n && isXmlSpace(s[j]!)) j += 1;
+      if (j >= n || s[j] !== '>') {
+        return true;
+      }
+      if (stack.length === 0 || stack.pop() !== closeName) {
+        return true;
+      }
+      if (stack.length === 0) {
+        rootClosed = true;
+      }
+      i = j + 1;
+      continue;
+    }
+
+    // Opening or self-closing tag: <tagName attr="val" ...>
+    let j = i + 1;
+    const nameStart = j;
+    while (j < n && !isXmlSpace(s[j]!) && s[j] !== '>' && s[j] !== '/') {
+      j += 1;
+    }
+    const tagName = s.slice(nameStart, j);
+    if (tagName.length === 0 || !ASCII_TAG_NAME_RE.test(tagName)) {
+      return true;
+    }
+    const tagLower = tagName.toLowerCase();
+
+    if (!seenRoot) {
+      if (tagName !== 'svg') return true;
+      seenRoot = true;
+    } else if (!ALLOWED_SVG_ELEMENTS.has(tagLower)) {
+      return true;
+    }
+
+    const seenAttrs = new Set<string>();
+    let closed = false;
+    let selfClosing = false;
+    let hadSpace = false;
+
+    while (j < n) {
+      const wsStart = j;
+      while (j < n && isXmlSpace(s[j]!)) j += 1;
+      if (j > wsStart) hadSpace = true;
+      if (j >= n) return true;
+
+      if (s[j] === '>') {
+        j += 1;
+        closed = true;
+        break;
+      }
+
+      if (s[j] === '/') {
+        if (j + 1 < n && s[j + 1] === '>') {
+          j += 2;
+          closed = true;
+          selfClosing = true;
+          break;
+        }
+        return true;
+      }
+
+      if (!hadSpace) {
+        return true;
+      }
+
+      const attrStart = j;
+      while (
+        j < n &&
+        !isXmlSpace(s[j]!) &&
+        s[j] !== '=' &&
+        s[j] !== '>' &&
+        s[j] !== '/' &&
+        s[j] !== '<' &&
+        s[j] !== '"' &&
+        s[j] !== "'"
+      ) {
+        j += 1;
+      }
+      const attrName = s.slice(attrStart, j);
+      if (attrName.length === 0 || !ASCII_ATTR_NAME_RE.test(attrName)) {
+        return true;
+      }
+      const attrLower = attrName.toLowerCase();
+      if (!ALLOWED_SVG_ATTRIBUTES.has(attrLower) || seenAttrs.has(attrLower)) {
+        return true;
+      }
+      seenAttrs.add(attrLower);
+
+      while (j < n && isXmlSpace(s[j]!)) j += 1;
+      if (j >= n || s[j] !== '=') {
+        return true;
+      }
+      j += 1;
+      while (j < n && isXmlSpace(s[j]!)) j += 1;
+
+      if (j >= n || (s[j] !== '"' && s[j] !== "'")) {
+        return true;
+      }
+      const quote = s[j]!;
+      j += 1;
+      const valStart = j;
+      while (j < n && s[j] !== quote) {
+        if (s[j] === '<') return true;
+        j += 1;
+      }
+      if (j >= n) return true;
+      const rawVal = s.slice(valStart, j);
+      j += 1;
+      hadSpace = false;
+
+      if (isUnsafeSvgAttributeValue(tagLower, attrLower, rawVal)) {
+        return true;
+      }
+    }
+
+    if (!closed) {
+      return true;
+    }
+
+    if (!selfClosing) {
+      stack.push(tagName);
+    } else if (stack.length === 0) {
+      rootClosed = true;
+    }
+
+    i = j;
+  }
+
+  return !seenRoot || !rootClosed || stack.length !== 0;
+}
+
 function isValidSvgText(text: string): boolean {
   if (text.includes('\0')) return false;
-  // Strip UTF-8 BOM, whitespace, XML prolog, and comments (<!DOCTYPE is rejected for XXE defense)
-  let stripped = text.replace(/^\uFEFF/, '').trim();
-  while (
-    stripped.startsWith('<?xml') ||
-    stripped.startsWith('<!--')
-  ) {
-    if (stripped.startsWith('<?xml')) {
-      const end = stripped.indexOf('?>');
-      if (end === -1) return false;
-      stripped = stripped.slice(end + 2).trim();
-    } else if (stripped.startsWith('<!--')) {
-      const end = stripped.indexOf('-->');
-      if (end === -1) return false;
-      stripped = stripped.slice(end + 3).trim();
-    }
+  const n = text.length;
+  let i = text.startsWith('\uFEFF') ? 1 : 0;
+  while (i < n && isXmlSpace(text[i]!)) i += 1;
+  if (text.startsWith('<?xml', i)) {
+    const end = text.indexOf('?>', i + 5);
+    if (end === -1) return false;
+    i = end + 2;
+    while (i < n && isXmlSpace(text[i]!)) i += 1;
   }
-  const lower = stripped.toLowerCase();
-  return lower.startsWith('<svg') && lower.includes('</svg>');
+  while (text.startsWith('<!--', i)) {
+    const end = text.indexOf('-->', i + 4);
+    if (end === -1) return false;
+    i = end + 3;
+    while (i < n && isXmlSpace(text[i]!)) i += 1;
+  }
+  if (!text.startsWith('<svg', i)) return false;
+  const nextCh = text[i + 4];
+  return (
+    nextCh === '>' ||
+    nextCh === '/' ||
+    (nextCh !== undefined && isXmlSpace(nextCh))
+  );
 }
 
 function isSafeCsvText(text: string): boolean {
@@ -275,6 +795,13 @@ export function detectAndValidateMime(
         ext === '.svg')) &&
     isValidSvgText(text)
   ) {
+    if (hasUnsafeSvgContent(text)) {
+      throw new AppError(
+        415,
+        'UNSUPPORTED_MEDIA_TYPE',
+        'SVG files containing scripts, event handlers, or active content are not permitted',
+      );
+    }
     return 'image/svg+xml';
   }
 

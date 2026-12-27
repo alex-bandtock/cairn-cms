@@ -37,6 +37,7 @@ import { AppError, parseJsonBody } from '../errors.js';
 const spaceRequestSchema = z.object({
   charityName: z.string().trim().min(2).max(140),
   requestedSlug: z.string().trim().optional(),
+  desiredSlug: z.string().trim().optional(),
   regulator: charityRegulatorSchema,
   charityNumber: z.string().trim().min(1).max(64),
   contactName: z.string().trim().min(2).max(120),
@@ -74,7 +75,7 @@ export function createPublicSpaceRequestRoutes(deps: {
   // POST /api/public/space-requests
   app.post('/space-requests', requireMultiTenant(env), async (c) => {
     const ip = getClientIp(c);
-    rateLimiter.assertAllowed(`space-req:ip:${ip}`, 5, 60 * 60 * 1000);
+    rateLimiter.assertAllowed(`space-req:flood:${ip}`, 30, 15 * 60 * 1000);
 
     const body = await parseJsonBody(c, spaceRequestSchema);
 
@@ -99,9 +100,10 @@ export function createPublicSpaceRequestRoutes(deps: {
       );
     }
 
+    const rawRequestedSlug = body.requestedSlug || body.desiredSlug;
     const derivedSlug =
-      body.requestedSlug && body.requestedSlug.length > 0
-        ? body.requestedSlug.toLowerCase()
+      rawRequestedSlug && rawRequestedSlug.length > 0
+        ? rawRequestedSlug.toLowerCase()
         : slugifyText(body.charityName);
 
     const slugParsed = spaceSlugSchema.safeParse(derivedSlug);
@@ -113,6 +115,8 @@ export function createPublicSpaceRequestRoutes(deps: {
       );
     }
     const requestedSlug = slugParsed.data;
+
+    rateLimiter.assertAllowed(`space-req:ip:${ip}`, 10, 60 * 60 * 1000);
 
     // Check uniqueness against existing spaces AND pending requests
     const [existingSpace, existingPending] = await Promise.all([

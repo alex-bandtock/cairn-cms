@@ -210,8 +210,9 @@ export function parseOrderParam(
   const key = isDesc ? trimmed.slice(1) : trimmed;
   const direction: 'asc' | 'desc' = isDesc ? 'desc' : 'asc';
 
-  if (SYSTEM_ORDER_FIELDS.has(key)) {
-    return { kind: 'system', direction, field: key };
+  const systemKey = key.startsWith('sys.') ? key.slice(4) : key;
+  if (SYSTEM_ORDER_FIELDS.has(systemKey)) {
+    return { kind: 'system', direction, field: systemKey };
   }
 
   const fieldMatch = ORDER_FIELD_REGEX.exec(key);
@@ -220,7 +221,7 @@ export function parseOrderParam(
   }
 
   throw badRequest(
-    `Invalid "order" parameter "${trimmed}". Allowed: publishedAt, createdAt, updatedAt, slug, or fields.<fieldId> (optionally prefixed with "-")`,
+    `Invalid "order" parameter "${trimmed}". Allowed: [sys.]publishedAt, [sys.]createdAt, [sys.]updatedAt, [sys.]slug, or fields.<fieldId> (optionally prefixed with "-")`,
     'BAD_REQUEST',
   );
 }

@@ -142,7 +142,11 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
 
   const baseUrl = requireNonEmptyString(config.baseUrl, 'baseUrl').replace(/\/+$/, '');
   const space = requireNonEmptyString(config.space, 'space');
-  const apiKey = requireNonEmptyString(config.apiKey, 'apiKey');
+  const hasApiKey = config.apiKey !== undefined;
+  const apiKey = requireNonEmptyString(
+    hasApiKey ? config.apiKey : config.accessToken,
+    hasApiKey ? 'apiKey' : 'accessToken',
+  );
   const defaultPreview = Boolean(config.preview);
   const defaultLocale =
     typeof config.defaultLocale === 'string' && config.defaultLocale.trim().length > 0
@@ -444,7 +448,6 @@ export function createCairnClient(config: CairnClientConfig): CairnClient {
 
     withPreview(previewKey?: string): CairnClient {
       return createCairnClient({
-        ...config,
         baseUrl,
         space,
         apiKey: previewKey !== undefined ? previewKey : apiKey,

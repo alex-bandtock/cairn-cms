@@ -6,6 +6,7 @@ import {
   FIELD_TYPES,
   LOCALE_PRESETS,
   UK_CHARITY_BLUEPRINTS,
+  charityRegulatorSchema,
   contentTypeInputSchema,
   createErrorEnvelope,
   fieldDefinitionSchema,
@@ -129,6 +130,11 @@ describe('@cairn-cms/shared', () => {
 
     expect(spaceSlugSchema.safeParse('forth-community-pantry').success).toBe(true);
     expect(spaceSlugSchema.safeParse('admin').success).toBe(false);
+
+    expect(charityRegulatorSchema.parse('OSCR')).toBe('oscr');
+    expect(charityRegulatorSchema.parse(' CCEW ')).toBe('ccew');
+    expect(charityRegulatorSchema.parse('CCNI')).toBe('ccni');
+    expect(charityRegulatorSchema.safeParse('INVALID_REG').success).toBe(false);
   });
 
   it('resolves locale fallbacks for en-GB, gd, cy', () => {

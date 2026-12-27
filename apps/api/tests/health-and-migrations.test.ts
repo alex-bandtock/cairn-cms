@@ -197,4 +197,89 @@ describe('BE-01 & BE-02: Health, Env, Migrations & SPA Static Serving', () => {
       await fs.rm(outsideDir, { recursive: true, force: true });
     }
   });
+
+  it('rejects >1 MiB JSON bodies on /api/* with 413 PAYLOAD_TOO_LARGE (Content-Length & chunked) while keeping /healthz and normal payloads working', async () => {
+    ctx = await createTestContext();
+
+    const oversizedPayload = JSON.stringify({
+      email: 'a@b.co',
+      password: 'x'.repeat(1_200_000),
+    });
+
+    // 1. Explicit Content-Length > 1 MiB -> 413 PAYLOAD_TOO_LARGE
+    const clRes = await ctx.app.request('http://localhost:3000/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'content-length': String(Buffer.byteLength(oversizedPayload, 'utf8')),
+      },
+      body: oversizedPayload,
+    });
+    expect(clRes.status).toBe(413);
+    const clJson = (await clRes.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(clJson.error.code).toBe('PAYLOAD_TOO_LARGE');
+
+    // 2. Chunked / streamed body without Content-Length (> 1 MiB) -> 413 PAYLOAD_TOO_LARGE
+    const chunkBytes = new TextEncoder().encode(oversizedPayload);
+    const chunkSize = 64 * 1024;
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        for (let offset = 0; offset < chunkBytes.length; offset += chunkSize) {
+          controller.enqueue(chunkBytes.subarray(offset, offset + chunkSize));
+        }
+        controller.close();
+      },
+    });
+    const reqInit: RequestInit & { duplex: 'half' } = {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        'transfer-encoding': 'chunked',
+      },
+      body: stream,
+      duplex: 'half',
+    };
+    const chunkedRes = await ctx.app.request(
+      'http://localhost:3000/api/auth/login',
+      reqInit,
+    );
+    expect(chunkedRes.status).toBe(413);
+    const chunkedJson = (await chunkedRes.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(chunkedJson.error.code).toBe('PAYLOAD_TOO_LARGE');
+
+    // 3. Oversized Content-Length on GET /api/* (where Fetch Request.body is null) -> 413 PAYLOAD_TOO_LARGE
+    const getOversizedRes = await ctx.app.request(
+      'http://localhost:3000/api/auth/status',
+      {
+        method: 'GET',
+        headers: {
+          'content-length': String(1_048_577),
+        },
+      },
+    );
+    expect(getOversizedRes.status).toBe(413);
+    expect(getOversizedRes.headers.get('connection')).toBe('close');
+    const getOversizedJson = (await getOversizedRes.json()) as {
+      error: { code: string; message: string };
+    };
+    expect(getOversizedJson.error.code).toBe('PAYLOAD_TOO_LARGE');
+
+    // 4. /healthz remains 200 ok
+    const health = await ctx.client.json('/healthz');
+    expect(health.status).toBe(200);
+    expect(health.data.status).toBe('ok');
+
+    // 5. Normal JSON payload under 1 MiB still reaches route handler normally
+    const normalRes = await ctx.client.json('/api/auth/login', {
+      method: 'POST',
+      json: { email: 'nonexistent@example.org', password: 'WrongPassword123!' },
+    });
+    expect(normalRes.status).toBe(401);
+    expect(normalRes.data.error.code).toBe('INVALID_CREDENTIALS');
+  });
 });
+

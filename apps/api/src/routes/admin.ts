@@ -2,6 +2,7 @@ import { Hono } from 'hono';
 import { z } from 'zod';
 import {
   BLUEPRINT_INSTALL_ORDER,
+  ENTRY_SLUG_REGEX,
   contentTypeInputSchema,
   contentTypeUpdateSchema,
   type EntryStatus,
@@ -49,10 +50,24 @@ const safeIdentifierSchema = z
   .min(1)
   .refine((s) => !s.includes('\u0000'), 'Must not contain NUL bytes');
 
+const entryTopLevelSlugSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(120)
+  .regex(
+    ENTRY_SLUG_REGEX,
+    'Slug must be lowercase letters, numbers, and single hyphens',
+  )
+  .refine((s) => !s.includes('\u0000'), 'Must not contain NUL bytes')
+  .nullable()
+  .optional();
+
 const createEntrySchema = z
   .object({
     contentTypeId: safeIdentifierSchema.optional(),
     contentType: safeIdentifierSchema.optional(),
+    slug: entryTopLevelSlugSchema,
     fields: z.record(z.unknown()).default({}),
     changeSummary: safeChangeSummarySchema,
   })
@@ -64,6 +79,7 @@ const createEntrySchema = z
 
 const updateEntrySchema = z
   .object({
+    slug: entryTopLevelSlugSchema,
     fields: z.record(z.unknown()),
     changeSummary: safeChangeSummarySchema,
   })

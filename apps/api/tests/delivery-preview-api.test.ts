@@ -963,5 +963,22 @@ describe('BE-17 & BE-19: API Keys, Delivery/Preview REST API, Filtering, Localiz
     expect(unicodeWsEqRes.data.total).toBe(1);
     expect(unicodeWsEqRes.data.items[0].sys.slug).toBe('tab-newline-fallback');
     expect(unicodeWsEqRes.data.items[0].sys.resolvedLocales.subtitle).toBe('en-GB');
+
+    // 6. System sort fields accept both bare and sys.-prefixed forms (order=sys.createdAt & order=-sys.createdAt)
+    const sysAscRes = await ctx.client.json(
+      `/api/v1/spaces/${spaceSlug}/entries?content_type=probe_item&order=sys.createdAt`,
+      { headers: { Authorization: `Bearer ${deliveryKey}` } },
+    );
+    expect(sysAscRes.status).toBe(200);
+    expect(sysAscRes.data.items.length).toBeGreaterThanOrEqual(3);
+
+    const sysDescRes = await ctx.client.json(
+      `/api/v1/spaces/${spaceSlug}/entries?content_type=probe_item&order=-sys.createdAt`,
+      { headers: { Authorization: `Bearer ${deliveryKey}` } },
+    );
+    expect(sysDescRes.status).toBe(200);
+    const ascIds = sysAscRes.data.items.map((i: { sys: { id: string } }) => i.sys.id);
+    const descIds = sysDescRes.data.items.map((i: { sys: { id: string } }) => i.sys.id);
+    expect(descIds).toEqual([...ascIds].reverse());
   });
 });

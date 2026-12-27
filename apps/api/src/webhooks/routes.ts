@@ -22,6 +22,12 @@ import {
 
 const noNul = (s: string) => !s.includes('\u0000');
 
+const webhookSecretSchema = z
+  .string()
+  .min(16, 'Signing secret must be at least 16 characters')
+  .max(256, 'Signing secret must be at most 256 characters')
+  .refine(noNul, 'Must not contain NUL bytes');
+
 const createWebhookSchema = z
   .object({
     name: z
@@ -36,9 +42,22 @@ const createWebhookSchema = z
       .max(2048)
       .refine(noNul, 'Must not contain NUL bytes'),
     events: z.array(webhookEventSchema).min(1).max(20),
-    isActive: z.boolean().optional().default(true),
+    isActive: z.boolean().optional(),
+    active: z.boolean().optional(),
+    secret: webhookSecretSchema.optional(),
+    signingSecret: webhookSecretSchema.optional(),
   })
-  .strict();
+  .strict()
+  .refine(
+    (val) =>
+      val.secret === undefined ||
+      val.signingSecret === undefined ||
+      val.secret === val.signingSecret,
+    {
+      message: 'Conflicting values provided for secret and signingSecret',
+      path: ['signingSecret'],
+    },
+  );
 
 const updateWebhookSchema = z
   .object({
@@ -57,6 +76,7 @@ const updateWebhookSchema = z
       .optional(),
     events: z.array(webhookEventSchema).min(1).max(20).optional(),
     isActive: z.boolean().optional(),
+    active: z.boolean().optional(),
   })
   .strict();
 
@@ -108,7 +128,9 @@ export function createWebhookAdminRoutes(deps: {
     assertValidWebhookUrl(body.url, env);
 
     const uniqueEvents = Array.from(new Set(body.events));
-    const signingSecret = generateWebhookSigningSecret();
+    const signingSecret =
+      body.signingSecret ?? body.secret ?? generateWebhookSigningSecret();
+    const isActive = body.isActive ?? body.active ?? true;
 
     const inserted = await db
       .insert(webhooks)
@@ -118,7 +140,7 @@ export function createWebhookAdminRoutes(deps: {
         url: body.url,
         signingSecret,
         events: uniqueEvents,
-        isActive: body.isActive,
+        isActive,
         createdBy: actor.id,
       })
       .returning();
@@ -190,7 +212,8 @@ export function createWebhookAdminRoutes(deps: {
     if (body.name !== undefined) patch.name = body.name;
     if (body.url !== undefined) patch.url = body.url;
     if (body.events !== undefined) patch.events = Array.from(new Set(body.events));
-    if (body.isActive !== undefined) patch.isActive = body.isActive;
+    const nextIsActive = body.isActive ?? body.active;
+    if (nextIsActive !== undefined) patch.isActive = nextIsActive;
 
     const updated = await db
       .update(webhooks)

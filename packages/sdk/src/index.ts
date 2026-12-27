@@ -10,6 +10,7 @@ export type {
   CairnAssetsResponse,
   CairnAssetSys,
   CairnClient,
+  CairnClientBaseConfig,
   CairnClientConfig,
   CairnCollectionResponse,
   CairnCollectionSys,

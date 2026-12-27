@@ -246,16 +246,13 @@ export function createAuthRoutes(deps: {
     assertOriginAllowedIfPresent(c, env);
 
     const ip = getClientIp(c);
-    rateLimiter.assertAllowed(`login:ip:${ip}`, 20, 15 * 60 * 1000);
+    const ipKey = `login:ip:${ip}`;
+    rateLimiter.assertNotLimited(ipKey, 20);
 
     const body = await parseJsonBody(c, loginSchema);
     const normalizedEmail = body.email.toLowerCase();
-
-    rateLimiter.assertAllowed(
-      `login:email:${normalizedEmail}`,
-      10,
-      15 * 60 * 1000,
-    );
+    const emailKey = `login:email:${normalizedEmail}`;
+    rateLimiter.assertNotLimited(emailKey, 10);
 
     const rows = await db
       .select()
@@ -266,12 +263,18 @@ export function createAuthRoutes(deps: {
     const user = rows[0];
     const valid = await verifyPassword(body.password, user?.passwordHash);
     if (!user || !valid) {
+      rateLimiter.record(ipKey, 15 * 60 * 1000);
+      rateLimiter.record(emailKey, 15 * 60 * 1000);
       throw new AppError(
         401,
         'INVALID_CREDENTIALS',
         'Invalid email address or password',
       );
     }
+
+    // Clear per-email failed-attempt counter on valid sign-in; intentionally keep ipKey
+    // so an attacker cannot reset IP-level password-spray tracking via their own account.
+    rateLimiter.clear(emailKey);
 
     const session = await createSession(db, user.id, extractRequestMeta(c));
     setSessionCookie(c, session.rawToken, env);

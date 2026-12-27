@@ -495,7 +495,7 @@ export function buildOpenApiSpec(options: {
               in: 'query',
               required: false,
               description:
-                'Sort field: publishedAt, createdAt, updatedAt, slug, or fields.<fieldId> (prefix "-" for descending)',
+                'Sort field: [sys.]publishedAt, [sys.]createdAt, [sys.]updatedAt, [sys.]slug, or fields.<fieldId> (prefix "-" for descending)',
               schema: { type: 'string' },
             },
             {

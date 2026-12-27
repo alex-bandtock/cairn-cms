@@ -469,6 +469,64 @@ describe('BE-20: HMAC-SHA256 Webhooks & Strict SSRF Guard', () => {
             (d) => d.event === 'entry.published' && d.status === 'success' && !d.isTest,
           ),
         ).toBe(true);
+
+        // 6. Caller-supplied signing secret + active alias, reveal-once non-exposure on GET, and delivery success boolean
+        const customSecret = 'whsec_caller_supplied_secret_0123456789abcdef';
+        const customHook = await adminClient.json(
+          `/api/admin/spaces/${spaceSlug}/webhooks`,
+          {
+            method: 'POST',
+            json: {
+              name: 'Custom Secret Receiver',
+              url: `http://127.0.0.1:${port}/ok`,
+              events: ['entry.published'],
+              secret: customSecret,
+              active: true,
+            },
+          },
+        );
+        expect(customHook.status).toBe(201);
+        expect(customHook.data.signingSecret).toBe(customSecret);
+        expect(customHook.data.webhook.isActive).toBe(true);
+        expect(customHook.data.webhook.signingSecret).toBeUndefined();
+
+        const customHookId: string = customHook.data.webhook.id;
+        const getCustomHook = await adminClient.json(
+          `/api/admin/spaces/${spaceSlug}/webhooks/${customHookId}`,
+        );
+        expect(getCustomHook.status).toBe(200);
+        expect(getCustomHook.data.webhook.signingSecret).toBeUndefined();
+        expect(JSON.stringify(getCustomHook.data)).not.toContain(customSecret);
+
+        const beforeCount = received.length;
+        const customTest = await adminClient.json(
+          `/api/admin/spaces/${spaceSlug}/webhooks/${customHookId}/test`,
+          { method: 'POST' },
+        );
+        expect(customTest.status).toBe(200);
+        expect(customTest.data.delivery.status).toBe('success');
+        expect(customTest.data.delivery.success).toBe(true);
+
+        const customReq = received.slice(beforeCount).find((r) => r.path === '/ok')!;
+        expect(customReq).toBeDefined();
+        const customTs = String(customReq.headers['x-cairn-timestamp']);
+        const customSig = String(customReq.headers['x-cairn-signature-256']);
+        const expectedCustomSig = signWebhookPayload(customSecret, customTs, customReq.body);
+        expect(
+          crypto.timingSafeEqual(Buffer.from(customSig), Buffer.from(expectedCustomSig)),
+        ).toBe(true);
+
+        const deliveriesList = await adminClient.json(
+          `/api/admin/spaces/${spaceSlug}/webhooks/${customHookId}/deliveries`,
+        );
+        expect(deliveriesList.status).toBe(200);
+        expect(deliveriesList.data.items[0].success).toBe(true);
+
+        const failedDeliveries = await adminClient.json(
+          `/api/admin/spaces/${spaceSlug}/webhooks/${redirHook.data.webhook.id}/deliveries`,
+        );
+        expect(failedDeliveries.status).toBe(200);
+        expect(failedDeliveries.data.items[0].success).toBe(false);
       } finally {
         await localCtx.dispose();
         await new Promise<void>((resolve) => server.close(() => resolve()));

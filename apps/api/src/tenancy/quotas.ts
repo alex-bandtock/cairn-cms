@@ -10,6 +10,7 @@ import {
   type SpaceRow,
 } from '../db/schema.js';
 import { AppError, quotaExceeded } from '../errors.js';
+import { missingAltTextCondition } from '../media/wcag.js';
 
 export function getCurrentYearMonth(now = new Date()): string {
   const year = now.getUTCFullYear();
@@ -200,6 +201,7 @@ export async function checkAndIncrementApiUsage(
 
 export async function getSpaceUsageStats(db: CairnDb, space: SpaceRow) {
   const yearMonth = getCurrentYearMonth();
+  const missingAltSql = missingAltTextCondition(space.defaultLocale);
 
   const [
     ctRows,
@@ -227,7 +229,7 @@ export async function getSpaceUsageStats(db: CairnDb, space: SpaceRow) {
       .select({
         total: sql<number>`count(*)::int`,
         images: sql<number>`count(*) FILTER (WHERE ${assets.mimeType} LIKE 'image/%')::int`,
-        missingAltText: sql<number>`count(*) FILTER (WHERE ${assets.mimeType} LIKE 'image/%' AND ${assets.isDecorative} = false AND COALESCE(NULLIF(BTRIM(${assets.altText} ->> ${space.defaultLocale}), ''), '') = '')::int`,
+        missingAltText: sql<number>`count(*) FILTER (WHERE ${missingAltSql})::int`,
       })
       .from(assets)
       .where(eq(assets.spaceId, space.id)),

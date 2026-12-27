@@ -10,7 +10,10 @@ export const CHARITY_REGULATORS = [
 
 export type CharityRegulator = (typeof CHARITY_REGULATORS)[number];
 
-export const charityRegulatorSchema = z.enum(CHARITY_REGULATORS);
+export const charityRegulatorSchema = z.preprocess(
+  (val) => (typeof val === 'string' ? val.trim().toLowerCase() : val),
+  z.enum(CHARITY_REGULATORS),
+);
 
 export const RESERVED_SPACE_SLUGS: ReadonlySet<string> = new Set([
   'admin',

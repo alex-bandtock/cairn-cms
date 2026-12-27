@@ -23,6 +23,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
 }: SortableFieldListProps<T>) {
   const { announce } = useLiveAnnouncer();
   const listRef = useRef<HTMLUListElement | null>(null);
+  const focusRafRef = useRef<number | null>(null);
   const [draggingIndex, setDraggingIndex] = useState<number | null>(null);
   const [dropIndex, setDropIndex] = useState<number | null>(null);
   const dragStateRef = useRef<{
@@ -72,6 +73,10 @@ export function SortableFieldList<T extends { id: string; name: string }>({
     return () => {
       window.removeEventListener('keydown', handleKeyDown);
       document.documentElement.classList.remove('cairn-dragging');
+      if (focusRafRef.current !== null) {
+        window.cancelAnimationFrame(focusRafRef.current);
+        focusRafRef.current = null;
+      }
     };
   }, [clearDrag, announce]);
 
@@ -143,31 +148,36 @@ export function SortableFieldList<T extends { id: string; name: string }>({
     }
   };
 
-  const handleMoveKeyboard = (index: number, delta: -1 | 1, e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleMoveKeyboard = (index: number, delta: -1 | 1) => {
     const target = index + delta;
     if (target < 0 || target >= items.length) return;
-    const list = listRef.current;
     const itemId = items[index]?.id;
     commitMove(index, target);
+    if (!itemId) return;
 
     // Shift focus to opposite move button if the pressed button becomes disabled at boundary
     const hitsBoundary = (delta === -1 && target === 0) || (delta === 1 && target === items.length - 1);
-    if (hitsBoundary && list && itemId) {
-      const oppositeDir = delta === -1 ? 'down' : 'up';
-      window.requestAnimationFrame(() => {
-        const nextBtn = list.querySelector<HTMLButtonElement>(
-          `button[data-move-id="${CSS.escape(itemId)}"][data-move-dir="${oppositeDir}"]`,
-        );
-        nextBtn?.focus();
-      });
-    } else if (e.currentTarget) {
-      window.requestAnimationFrame(() => {
-        const sameBtn = list?.querySelector<HTMLButtonElement>(
-          `button[data-move-id="${CSS.escape(itemId ?? '')}"][data-move-dir="${delta === -1 ? 'up' : 'down'}"]`,
-        );
-        sameBtn?.focus();
-      });
+    const targetDir: 'up' | 'down' = hitsBoundary
+      ? (delta === -1 ? 'down' : 'up')
+      : (delta === -1 ? 'up' : 'down');
+
+    if (focusRafRef.current !== null) {
+      window.cancelAnimationFrame(focusRafRef.current);
     }
+    focusRafRef.current = window.requestAnimationFrame(() => {
+      focusRafRef.current = null;
+      const list = listRef.current;
+      if (!list || !list.isConnected) return;
+      const buttons = list.querySelectorAll<HTMLButtonElement>(
+        `button[data-move-dir="${targetDir}"][data-move-id]`,
+      );
+      for (const btn of buttons) {
+        if (btn.dataset.moveId === itemId) {
+          btn.focus();
+          break;
+        }
+      }
+    });
   };
 
   return (
@@ -203,7 +213,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
                 disabled: disabled || index === 0,
                 'aria-label': `Move ${item.name} up`,
                 title: 'Move up',
-                onClick: (e) => handleMoveKeyboard(index, -1, e),
+                onClick: () => handleMoveKeyboard(index, -1),
                 ...({ 'data-move-id': item.id, 'data-move-dir': 'up' } as Record<string, string>),
               },
               moveDownProps: {
@@ -212,7 +222,7 @@ export function SortableFieldList<T extends { id: string; name: string }>({
                 disabled: disabled || index === items.length - 1,
                 'aria-label': `Move ${item.name} down`,
                 title: 'Move down',
-                onClick: (e) => handleMoveKeyboard(index, 1, e),
+                onClick: () => handleMoveKeyboard(index, 1),
                 ...({ 'data-move-id': item.id, 'data-move-dir': 'down' } as Record<string, string>),
               },
             })}

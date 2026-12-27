@@ -191,16 +191,19 @@ export type CairnFieldFilterValue =
       in?: readonly CairnFilterPrimitive[] | string;
     });
 
-export interface CairnClientConfig {
+export interface CairnClientBaseConfig {
   baseUrl: string;
   space: string;
-  apiKey: string;
   preview?: boolean;
   defaultLocale?: string;
   fetch?: typeof globalThis.fetch;
   timeoutMs?: number;
   headers?: Record<string, string>;
 }
+
+export type CairnClientConfig =
+  | (CairnClientBaseConfig & { apiKey: string; accessToken?: string })
+  | (CairnClientBaseConfig & { apiKey?: string; accessToken: string });
 
 export interface GetEntriesOptions {
   contentType?: string;

@@ -455,4 +455,53 @@ describe('BE-07, BE-08, BE-09: Auth, Sessions, CSRF, Magic Links & Google OAuth 
       await oauthCtx.dispose();
     }
   });
+
+  it('allows repeated valid logins while rate-limiting brute-force failures with 429', async () => {
+    const setupRes = await ctx.client.json('/api/auth/setup', {
+      method: 'POST',
+      json: {
+        name: 'Rate Limit Admin',
+        email: 'ratelimit@forthpantry.org.uk',
+        password: 'ValidPassword2026!',
+        spaceName: 'Rate Limit Pantry',
+        spaceSlug: 'rate-limit-pantry',
+      },
+    });
+    expect(setupRes.status).toBe(201);
+
+    // 15 consecutive valid logins must all return 200
+    for (let i = 0; i < 15; i += 1) {
+      const okLogin = await ctx.client.json('/api/auth/login', {
+        method: 'POST',
+        json: {
+          email: 'ratelimit@forthpantry.org.uk',
+          password: 'ValidPassword2026!',
+        },
+      });
+      expect(okLogin.status, `valid login #${i + 1}`).toBe(200);
+    }
+
+    // 10 consecutive failed logins return 401; the 11th triggers 429 RATE_LIMITED
+    for (let i = 0; i < 10; i += 1) {
+      const badLogin = await ctx.client.json('/api/auth/login', {
+        method: 'POST',
+        json: {
+          email: 'ratelimit@forthpantry.org.uk',
+          password: 'WrongPassword2026!',
+        },
+      });
+      expect(badLogin.status, `failed login #${i + 1}`).toBe(401);
+      expect(badLogin.data.error.code).toBe('INVALID_CREDENTIALS');
+    }
+
+    const blockedLogin = await ctx.client.json('/api/auth/login', {
+      method: 'POST',
+      json: {
+        email: 'ratelimit@forthpantry.org.uk',
+        password: 'ValidPassword2026!',
+      },
+    });
+    expect(blockedLogin.status).toBe(429);
+    expect(blockedLogin.data.error.code).toBe('RATE_LIMITED');
+  });
 });

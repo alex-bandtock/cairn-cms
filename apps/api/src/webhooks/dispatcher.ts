@@ -40,6 +40,7 @@ export interface WebhookDeliveryDTO {
   responseBody: string | null;
   durationMs: number | null;
   status: 'success' | 'failed' | 'blocked_ssrf';
+  success: boolean;
   errorMessage: string | null;
   isTest: boolean;
   createdAt: string;
@@ -72,6 +73,7 @@ export function toWebhookDeliveryDto(
     responseBody: row.responseBody,
     durationMs: row.durationMs,
     status: row.status as 'success' | 'failed' | 'blocked_ssrf',
+    success: row.status === 'success',
     errorMessage: row.errorMessage,
     isTest: row.isTest,
     createdAt: row.createdAt.toISOString(),

@@ -10,6 +10,9 @@ export interface RateLimitDecision {
 export interface RateLimiter {
   consume(key: string, maxRequests: number, windowMs: number): RateLimitDecision;
   assertAllowed(key: string, maxRequests: number, windowMs: number): void;
+  assertNotLimited(key: string, maxRequests: number): void;
+  record(key: string, windowMs: number): void;
+  clear(key: string): void;
   reset(): void;
 }
 
@@ -93,11 +96,54 @@ export function createRateLimiter(options?: { disabled?: boolean }): RateLimiter
     }
   }
 
+  function assertNotLimited(key: string, maxRequests: number): void {
+    if (disabled) return;
+    const now = Date.now();
+    const existing = buckets.get(key);
+    if (!existing) return;
+    if (existing.resetAt <= now) {
+      buckets.delete(key);
+      return;
+    }
+    if (existing.count >= maxRequests) {
+      const retryAfterSeconds = Math.max(
+        1,
+        Math.ceil((existing.resetAt - now) / 1000),
+      );
+      throw new AppError(
+        429,
+        'RATE_LIMITED',
+        'Too many requests, please try again later',
+        { retryAfterSeconds },
+        { 'Retry-After': String(retryAfterSeconds) },
+      );
+    }
+  }
+
+  function record(key: string, windowMs: number): void {
+    if (disabled) return;
+    const now = Date.now();
+    writeCount += 1;
+    if (writeCount % 200 === 0) {
+      pruneExpired(now);
+    }
+    const existing = buckets.get(key);
+    if (!existing || existing.resetAt <= now) {
+      buckets.set(key, { count: 1, resetAt: now + windowMs });
+      return;
+    }
+    existing.count += 1;
+  }
+
+  function clear(key: string): void {
+    buckets.delete(key);
+  }
+
   function reset(): void {
     buckets.clear();
   }
 
-  return { consume, assertAllowed, reset };
+  return { consume, assertAllowed, assertNotLimited, record, clear, reset };
 }
 
 export function getClientIp(c: Context): string {
@@ -108,5 +154,10 @@ export function getClientIp(c: Context): string {
   }
   const realIp = c.req.header('x-real-ip')?.trim();
   if (realIp) return realIp;
+  const incoming = (
+    c.env as { incoming?: { socket?: { remoteAddress?: string } } } | undefined
+  )?.incoming;
+  const remoteAddr = incoming?.socket?.remoteAddress?.trim();
+  if (remoteAddr) return remoteAddr;
   return 'unknown';
 }

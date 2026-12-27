@@ -18,6 +18,13 @@ import {
 } from './mime.js';
 import { adjustStorageUsedBytes } from '../tenancy/quotas.js';
 import { AppError } from '../errors.js';
+import {
+  ECMA_WHITESPACE_CHARS,
+  isAssetMissingAltText,
+  missingAltTextCondition,
+} from './wcag.js';
+
+export { ECMA_WHITESPACE_CHARS, isAssetMissingAltText, missingAltTextCondition };
 
 export interface AssetDTO {
   id: string;
@@ -39,15 +46,6 @@ export interface AssetDTO {
   updatedAt: string;
 }
 
-export function isAssetMissingAltText(
-  asset: Pick<AssetRow, 'mimeType' | 'isDecorative' | 'altText'>,
-  defaultLocale: string,
-): boolean {
-  if (!asset.mimeType.startsWith('image/')) return false;
-  if (asset.isDecorative) return false;
-  const val = asset.altText?.[defaultLocale];
-  return !val || val.trim().length === 0;
-}
 
 export function toAssetDto(asset: AssetRow, space: SpaceRow): AssetDTO {
   return {
@@ -116,16 +114,22 @@ export async function uploadAsset(
       const meta = await sharp(input.buffer, {
         limitInputPixels: 40_000_000,
       }).metadata();
-      if (meta.width && meta.height) {
-        if (meta.orientation && meta.orientation >= 5 && meta.orientation <= 8) {
-          width = meta.height;
-          height = meta.width;
-        } else {
-          width = meta.width;
-          height = meta.height;
-        }
+      if (!meta.width || !meta.height) {
+        throw new AppError(
+          400,
+          'INVALID_IMAGE',
+          'Image file has invalid or zero dimensions',
+        );
       }
-    } catch {
+      if (meta.orientation && meta.orientation >= 5 && meta.orientation <= 8) {
+        width = meta.height;
+        height = meta.width;
+      } else {
+        width = meta.width;
+        height = meta.height;
+      }
+    } catch (err) {
+      if (err instanceof AppError) throw err;
       throw new AppError(
         400,
         'INVALID_IMAGE',
@@ -243,7 +247,7 @@ export async function listAssets(
   const skip = Math.max(0, filters.skip ?? 0);
 
   const conditions = [eq(assets.spaceId, space.id)];
-  const missingAltSql = sql`${assets.mimeType} LIKE 'image/%' AND ${assets.isDecorative} = false AND COALESCE(NULLIF(BTRIM(${assets.altText} ->> ${space.defaultLocale}), ''), '') = ''`;
+  const missingAltSql = missingAltTextCondition(space.defaultLocale);
 
   if (filters.missingAlt) {
     conditions.push(missingAltSql);

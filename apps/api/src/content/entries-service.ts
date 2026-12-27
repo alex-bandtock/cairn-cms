@@ -119,7 +119,11 @@ export async function validateEntryForPublishTx(
     },
   );
   await checkEntryWcagAltText(tx, space, contentType, validated.fields);
-  return validated;
+  const hasSlugField = (contentType.fields ?? []).some((f) => f.type === 'slug');
+  return {
+    fields: validated.fields,
+    slug: hasSlugField ? validated.slug : entry.slug,
+  };
 }
 
 export interface ListEntriesQuery {
@@ -235,6 +239,7 @@ export async function createEntry(
   input: {
     contentTypeId?: string;
     contentType?: string;
+    slug?: string | null;
     fields: Record<string, unknown>;
     changeSummary?: string;
   },
@@ -310,13 +315,31 @@ export async function createEntry(
         }
       }
 
+      const slugField = (ct.fields ?? []).find((f) => f.type === 'slug');
+      const fieldsToValidate: Record<string, unknown> = { ...input.fields };
+      if (
+        slugField &&
+        !slugField.localized &&
+        typeof input.slug === 'string' &&
+        input.slug.length > 0 &&
+        (fieldsToValidate[slugField.id] === undefined ||
+          fieldsToValidate[slugField.id] === null ||
+          fieldsToValidate[slugField.id] === '')
+      ) {
+        fieldsToValidate[slugField.id] = input.slug;
+      }
+
       const validated = await validateEntryFields(
         tx,
         lockedSpace,
         ct,
-        input.fields,
+        fieldsToValidate,
         { mode: 'create' },
       );
+
+      const resolvedSlug = slugField
+        ? validated.slug
+        : (input.slug ?? null);
 
       const draftSearchText = extractEntrySearchText(ct, validated.fields);
 
@@ -325,7 +348,7 @@ export async function createEntry(
         .values({
           spaceId: space.id,
           contentTypeId: ct.id,
-          slug: validated.slug,
+          slug: resolvedSlug,
           status: 'draft',
           fields: validated.fields,
           publishedFields: null,
@@ -383,6 +406,7 @@ export async function updateEntry(
   space: SpaceRow,
   entryId: string,
   input: {
+    slug?: string | null;
     fields: Record<string, unknown>;
     changeSummary?: string;
   },
@@ -438,15 +462,34 @@ export async function updateEntry(
         );
       }
 
+      const slugField = (ct.fields ?? []).find((f) => f.type === 'slug');
       const merged = mergeEntryFields(
         ct,
         existing.fields ?? {},
         input.fields,
       );
+      if (
+        slugField &&
+        !slugField.localized &&
+        typeof input.slug === 'string' &&
+        input.slug.length > 0 &&
+        (input.fields[slugField.id] === undefined ||
+          input.fields[slugField.id] === null ||
+          input.fields[slugField.id] === '')
+      ) {
+        merged[slugField.id] = input.slug;
+      }
+
       const validated = await validateEntryFields(tx, space, ct, merged, {
         mode: 'update',
         currentEntryId: existing.id,
       });
+
+      const resolvedSlug = slugField
+        ? validated.slug
+        : input.slug !== undefined
+          ? input.slug
+          : existing.slug;
 
       const nextVersion = existing.version + 1;
       const draftSearchText = extractEntrySearchText(ct, validated.fields);
@@ -456,7 +499,7 @@ export async function updateEntry(
         .update(entries)
         .set({
           fields: validated.fields,
-          slug: validated.slug,
+          slug: resolvedSlug,
           draftSearchText,
           version: nextVersion,
           updatedBy: actorUserId,
@@ -1142,9 +1185,10 @@ export async function rollbackEntryRevision(
           ? 'draft'
           : (existing.status as EntryStatus);
 
+      const hasSlugField = (ct.fields ?? []).some((f) => f.type === 'slug');
       const updateValues: Partial<typeof entries.$inferInsert> = {
         fields: validated.fields,
-        slug: validated.slug,
+        slug: hasSlugField ? validated.slug : existing.slug,
         status: nextStatus,
         version: nextVersion,
         draftSearchText: searchText,

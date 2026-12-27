@@ -1085,4 +1085,103 @@ describe('BE-14, BE-15 & BE-17: Entries Lifecycle, Validation, Revisions, Rollba
     expect(okPub.data.entry.fields).toEqual({ title: 'Entry Two' });
     expect(okPub.data.entry.publishedFields).toEqual({ title: 'Entry Two' });
   });
+
+  it('supports top-level slug creation, preserves slug across update/publish without a slug field, and rejects duplicates with 409', async () => {
+    const { spaceSlug, adminClient } = await setupAdminSpace(ctx);
+
+    // Content type without a dedicated slug field
+    const noSlugCt = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/content-types`,
+      {
+        method: 'POST',
+        json: {
+          apiId: 'simple_notice',
+          name: 'Simple Notice',
+          fields: [{ id: 'title', name: 'Title', type: 'short_text', required: true }],
+        },
+      },
+    );
+    expect(noSlugCt.status).toBe(201);
+
+    const created = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/entries`,
+      {
+        method: 'POST',
+        json: {
+          contentType: 'simple_notice',
+          slug: 'winter-opening-hours',
+          fields: { title: 'Winter Opening Hours' },
+        },
+      },
+    );
+    expect(created.status).toBe(201);
+    expect(created.data.entry.slug).toBe('winter-opening-hours');
+    const entryId: string = created.data.entry.id;
+
+    // Duplicate active top-level slug returns 409 SLUG_ALREADY_TAKEN
+    const dup = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/entries`,
+      {
+        method: 'POST',
+        json: {
+          contentType: 'simple_notice',
+          slug: 'winter-opening-hours',
+          fields: { title: 'Duplicate Notice' },
+        },
+      },
+    );
+    expect(dup.status).toBe(409);
+    expect(dup.data.error.code).toBe('SLUG_ALREADY_TAKEN');
+
+    // PATCH without slug preserves existing top-level slug
+    const patched = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/entries/${entryId}`,
+      {
+        method: 'PATCH',
+        json: { fields: { title: 'Updated Winter Hours' } },
+      },
+    );
+    expect(patched.status).toBe(200);
+    expect(patched.data.entry.slug).toBe('winter-opening-hours');
+
+    // Publish preserves top-level slug
+    const published = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/entries/${entryId}/publish`,
+      { method: 'POST' },
+    );
+    expect(published.status).toBe(200);
+    expect(published.data.entry.slug).toBe('winter-opening-hours');
+
+    // Content type WITH a slug field populates fields[slugField.id] when omitted
+    const withSlugCt = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/content-types`,
+      {
+        method: 'POST',
+        json: {
+          apiId: 'article_with_slug',
+          name: 'Article With Slug',
+          fields: [
+            { id: 'title', name: 'Title', type: 'short_text', required: true },
+            { id: 'slug', name: 'Slug', type: 'slug', required: true, unique: true },
+          ],
+        },
+      },
+    );
+    expect(withSlugCt.status).toBe(201);
+
+    const populated = await adminClient.json(
+      `/api/admin/spaces/${spaceSlug}/entries`,
+      {
+        method: 'POST',
+        json: {
+          contentType: 'article_with_slug',
+          slug: 'community-update',
+          fields: { title: 'Community Update' },
+        },
+      },
+    );
+    expect(populated.status).toBe(201);
+    expect(populated.data.entry.slug).toBe('community-update');
+    expect(populated.data.entry.fields.slug).toBe('community-update');
+  });
 });

@@ -304,6 +304,22 @@ if [[ "$DRY_RUN" == "true" ]]; then
   fi
   APP_URL_PLAN="${APP_URL:-<auto-set to Cloud Run SERVICE_URL after deploy>}"
 
+  PLANNED_BUILD_CMDS=""
+  if [[ -z "$IMAGE_URI" ]]; then
+    PLANNED_BUILD_CMDS="   gcloud artifacts repositories create ${AR_REPO} --project=${PROJECT_ID} --location=${REGION} --repository-format=docker
+   gcloud builds submit ${REPO_ROOT} --project=${PROJECT_ID} --region=${REGION} --tag=${RESOLVED_IMAGE}
+"
+  fi
+
+  PLANNED_SQL_CMDS=""
+  PLANNED_CLOUDSQL_FLAG=""
+  if [[ "$USE_CLOUD_SQL" == "true" ]]; then
+    PLANNED_SQL_CMDS="   gcloud sql instances create ${SQL_INSTANCE} --project=${PROJECT_ID} --database-version=POSTGRES_16 --tier=${DB_TIER} --edition=ENTERPRISE --region=${REGION} --storage-type=SSD --storage-size=10GB --storage-auto-increase --database-flags=max_connections=60 --ssl-mode=ENCRYPTED_ONLY
+   gcloud sql databases create cairn --instance=${SQL_INSTANCE} --project=${PROJECT_ID}
+"
+    PLANNED_CLOUDSQL_FLAG=" --add-cloudsql-instances=${SQL_CONNECTION_NAME}"
+  fi
+
   cat <<EOF
 ========================================================================
  Cairn CMS — Google Cloud Run Deployment Plan (--dry-run)
@@ -332,6 +348,16 @@ if [[ "$DRY_RUN" == "true" ]]; then
 
  APIs to enable:
    ${APIS[*]}
+
+ Planned Commands:
+   gcloud services enable ${APIS[*]} --project=${PROJECT_ID}
+   gcloud iam service-accounts create ${SA_NAME} --project=${PROJECT_ID} --display-name="Cairn CMS Cloud Run (${SERVICE_NAME})"
+${PLANNED_BUILD_CMDS}   gcloud storage buckets create gs://${MEDIA_BUCKET} --project=${PROJECT_ID} --location=${REGION} --default-storage-class=STANDARD --uniform-bucket-level-access --public-access-prevention
+${PLANNED_SQL_CMDS}   gcloud secrets create ${SECRET_DB} --project=${PROJECT_ID} --replication-policy=user-managed --locations=${REGION}
+   gcloud secrets create ${SECRET_SESSION} --project=${PROJECT_ID} --replication-policy=user-managed --locations=${REGION}
+   gcloud secrets create ${SECRET_CRON} --project=${PROJECT_ID} --replication-policy=user-managed --locations=${REGION}
+   gcloud run deploy ${SERVICE_NAME} --project=${PROJECT_ID} --region=${REGION} --image=${RESOLVED_IMAGE} --service-account=${SA_EMAIL} --allow-unauthenticated --port=8080 --memory=${MEMORY} --cpu=${CPU} --cpu-throttling --cpu-boost --min-instances=${MIN_INSTANCES} --max-instances=${MAX_INSTANCES}${PLANNED_CLOUDSQL_FLAG}
+   gcloud scheduler jobs create http ${SCHEDULER_JOB} --project=${PROJECT_ID} --location=${REGION} --schedule="${SCHEDULER_SCHEDULE}" --time-zone="${TIMEZONE}" --http-method=POST --uri="<SERVICE_URL>/api/internal/cron/publish-scheduled"
 
  No GCP API calls were made (--dry-run).
 ========================================================================

@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import fsp from 'node:fs/promises';
 import path from 'node:path';
 import { Hono } from 'hono';
+import { bodyLimit } from 'hono/body-limit';
 import { cors } from 'hono/cors';
 import { HTTPException } from 'hono/http-exception';
 import type { ContentfulStatusCode } from 'hono/utils/http-status';
@@ -205,6 +206,108 @@ export function createApp(deps: AppDependencies) {
   });
   app.use('/api/v1/*', publicCors);
   app.use('/api/media/*', publicCors);
+
+  // Request body size limits on /api/* to protect against memory-exhaustion DoS
+  const JSON_BODY_LIMIT_BYTES = 1 * 1024 * 1024; // 1 MiB
+  const ASSET_UPLOAD_BODY_LIMIT_BYTES = env.MAX_UPLOAD_BYTES + 1 * 1024 * 1024;
+  const MAX_ERROR_DRAIN_BYTES = Math.max(
+    32 * 1024 * 1024,
+    ASSET_UPLOAD_BODY_LIMIT_BYTES + 16 * 1024 * 1024,
+  );
+
+  // Discard rejected request body chunks in O(1) memory (bounded) so HTTP/1.1
+  // clients finish writing and reliably receive the 413 JSON response without
+  // hitting TCP RST / EPIPE before reading the error envelope.
+  async function drainBodySafely(
+    body: ReadableStream<Uint8Array> | null,
+    maxDrainBytes: number,
+  ): Promise<void> {
+    if (!body || body.locked) return;
+    let reader: ReadableStreamDefaultReader<Uint8Array> | null = null;
+    try {
+      reader = body.getReader();
+      let drained = 0;
+      for (;;) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        drained += value?.byteLength ?? 0;
+        if (drained > maxDrainBytes) {
+          await reader.cancel().catch(() => {});
+          break;
+        }
+      }
+    } catch {
+      // Ignore client abort / stream errors during best-effort drain
+    } finally {
+      try {
+        reader?.releaseLock();
+      } catch {
+        // Reader already closed/released
+      }
+    }
+  }
+
+  const jsonBodyLimit = bodyLimit({
+    maxSize: JSON_BODY_LIMIT_BYTES,
+    onError: async (c) => {
+      await drainBodySafely(c.req.raw.body, MAX_ERROR_DRAIN_BYTES);
+      c.header('Connection', 'close');
+      return c.json(
+        createErrorEnvelope(
+          'PAYLOAD_TOO_LARGE',
+          'Request body exceeds the maximum allowed size of 1 MiB',
+        ),
+        413,
+      );
+    },
+  });
+
+  const assetUploadBodyLimit = bodyLimit({
+    maxSize: ASSET_UPLOAD_BODY_LIMIT_BYTES,
+    onError: async (c) => {
+      await drainBodySafely(c.req.raw.body, MAX_ERROR_DRAIN_BYTES);
+      c.header('Connection', 'close');
+      return c.json(
+        createErrorEnvelope(
+          'PAYLOAD_TOO_LARGE',
+          `Upload request exceeds maximum allowed size of ${env.MAX_UPLOAD_BYTES} bytes`,
+        ),
+        413,
+      );
+    },
+  });
+
+  app.use('/api/*', async (c, next) => {
+    if (
+      c.req.method === 'POST' &&
+      /^\/api\/admin\/spaces\/[^/]+\/assets\/?$/.test(c.req.path)
+    ) {
+      return assetUploadBodyLimit(c, next);
+    }
+
+    const contentLengthHeader = c.req.header('content-length');
+    if (contentLengthHeader !== undefined) {
+      const exceedsLimit = contentLengthHeader
+        .split(',')
+        .some((part) => {
+          const parsed = Number(part.trim());
+          return Number.isFinite(parsed) && parsed > JSON_BODY_LIMIT_BYTES;
+        });
+      if (exceedsLimit) {
+        await drainBodySafely(c.req.raw.body, MAX_ERROR_DRAIN_BYTES);
+        c.header('Connection', 'close');
+        return c.json(
+          createErrorEnvelope(
+            'PAYLOAD_TOO_LARGE',
+            'Request body exceeds the maximum allowed size of 1 MiB',
+          ),
+          413,
+        );
+      }
+    }
+
+    return jsonBodyLimit(c, next);
+  });
 
   // 1. Health & Readiness
   app.route('/', createHealthRoutes({ env, version, checkDbHealth }));

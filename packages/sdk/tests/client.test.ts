@@ -34,6 +34,44 @@ describe('createCairnClient', () => {
         apiKey: '',
       }),
     ).toThrow(TypeError);
+    expect(() =>
+      createCairnClient({
+        baseUrl: 'http://localhost:3000',
+        space: 'demo',
+        accessToken: '   ',
+      }),
+    ).toThrow(TypeError);
+  });
+
+  it('supports accessToken alias and replaces it cleanly in withPreview', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () =>
+      jsonResponse({
+        sys: { type: 'Array', space: 'demo', locale: 'en-GB', preview: false },
+        total: 0,
+        skip: 0,
+        limit: 20,
+        items: [],
+        includes: { entries: {}, assets: {} },
+      }),
+    );
+
+    const delivery = createCairnClient({
+      baseUrl: 'http://localhost:3000',
+      space: 'demo',
+      accessToken: 'crn_live_alias_token',
+      fetch: fetchMock,
+    });
+    await delivery.getEntries();
+    expect(fetchMock.mock.calls[0]?.[1]?.headers).toMatchObject({
+      Authorization: 'Bearer crn_live_alias_token',
+    });
+
+    const preview = delivery.withPreview('crn_preview_override_token');
+    await preview.getEntries();
+    expect(String(fetchMock.mock.calls[1]?.[0])).toContain('preview=1');
+    expect(fetchMock.mock.calls[1]?.[1]?.headers).toMatchObject({
+      Authorization: 'Bearer crn_preview_override_token',
+    });
   });
 
   it('serializes getEntries overloads, filters, order, pagination, locale, preview, and hydrates includes', async () => {
