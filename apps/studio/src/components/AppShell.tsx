@@ -67,6 +67,7 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [openingSites, setOpeningSites] = useState(false);
   const [sitesError, setSitesError] = useState<string | null>(null);
+  const [hostedInKistSites, setHostedInKistSites] = useState(false);
   const drawerRef = useRef<HTMLDialogElement | null>(null);
   const switcherId = useId();
 
@@ -129,11 +130,39 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
     ? NAV_ITEMS.filter((item) => canAccessNavItem(subject, item.id))
     : [];
   const showSuperAdmin = canAccessNavItem(subject, 'admin');
-  const showKistSites = Boolean(
+  const canAccessKistSites = Boolean(
     status?.kistSitesEnabled &&
       activeSpace &&
       (user?.isSuperAdmin || activeSpace.role === 'admin'),
   );
+
+  useEffect(() => {
+    if (!canAccessKistSites || !activeSpace) {
+      setHostedInKistSites(false);
+      return;
+    }
+    let cancelled = false;
+    setHostedInKistSites(false);
+    apiFetch<{ enabled: boolean; hosted: boolean; siteUrl?: string | null }>(
+      `/api/v1/auth/sites-status?spaceSlug=${encodeURIComponent(activeSpace.slug)}`,
+      { skipUnauthorizedHandler: true },
+    )
+      .then((res) => {
+        if (!cancelled) {
+          setHostedInKistSites(Boolean(res?.hosted));
+        }
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setHostedInKistSites(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [canAccessKistSites, activeSpace?.slug]);
+
+  const showKistSites = canAccessKistSites && hostedInKistSites;
 
   const handleSpaceSwitch = (nextSlug: string) => {
     const target = spaces.find((s) => s.slug === nextSlug);

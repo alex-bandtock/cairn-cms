@@ -46,6 +46,7 @@ import { getClientIp, type RateLimiter } from '../auth/rate-limit.js';
 import { requireAuth } from '../auth/rbac.js';
 import {
   handleSitesHandoff,
+  handleSitesStatus,
   isKistSitesSsoConfigured,
 } from '../auth/sites-handoff.js';
 import { getUserSpaces } from '../tenancy/bootstrap.js';
@@ -352,6 +353,11 @@ export function createAuthRoutes(deps: {
       spaces: userSpaces,
     });
   });
+
+  // GET /api/auth/sites-status
+  app.get('/sites-status', requireAuth(db, env), (c) =>
+    handleSitesStatus(c, { db, env }),
+  );
 
   // POST /api/auth/sites-handoff
   app.post('/sites-handoff', requireAuth(db, env), (c) =>

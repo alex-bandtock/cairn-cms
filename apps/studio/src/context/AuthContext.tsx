@@ -36,6 +36,14 @@ function resolveInitialSpaceSlug(
     return preferred;
   }
   try {
+    const querySpace = new URLSearchParams(window.location.search).get('space')?.trim();
+    if (querySpace && spaces.some((s) => s.slug === querySpace)) {
+      return querySpace;
+    }
+  } catch {
+    // ignore URL parsing errors
+  }
+  try {
     const stored = window.localStorage.getItem(ACTIVE_SPACE_STORAGE_KEY);
     if (stored && spaces.some((s) => s.slug === stored)) {
       return stored;

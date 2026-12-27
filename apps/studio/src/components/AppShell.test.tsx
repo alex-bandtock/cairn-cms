@@ -100,22 +100,43 @@ function renderShell() {
 describe('AppShell Website & Theme SSO button', () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/auth/sites-status')) {
+        return { enabled: true, hosted: true, siteUrl: 'https://forth-pantry.sites.kistcms.uk' };
+      }
+      return {};
+    });
   });
 
-  it('shows Website & Theme button when kistSitesEnabled is true for space admin', () => {
+  it('shows Website & Theme button when kistSitesEnabled is true and space is hosted in Kist Sites for space admin', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
     renderShell();
 
     const sidebar = screen.getByLabelText('Studio sidebar');
-    expect(within(sidebar).getByRole('button', { name: /Website & Theme/i })).toBeTruthy();
+    expect(await within(sidebar).findByRole('button', { name: /Website & Theme/i })).toBeTruthy();
   });
 
-  it('shows Website & Theme button when kistSitesEnabled is true for super_admin', () => {
+  it('shows Website & Theme button when kistSitesEnabled is true and space is hosted in Kist Sites for super_admin', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'super_admin', isSuperAdmin: true });
     renderShell();
 
     const sidebar = screen.getByLabelText('Studio sidebar');
-    expect(within(sidebar).getByRole('button', { name: /Website & Theme/i })).toBeTruthy();
+    expect(await within(sidebar).findByRole('button', { name: /Website & Theme/i })).toBeTruthy();
+  });
+
+  it('hides Website & Theme button when the space is NOT hosted in Kist Sites', async () => {
+    setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
+    mockApiFetch.mockResolvedValueOnce({ enabled: true, hosted: false, siteUrl: null });
+
+    renderShell();
+    await waitFor(() => {
+      expect(mockApiFetch).toHaveBeenCalledWith(
+        '/api/v1/auth/sites-status?spaceSlug=forth-community-pantry',
+        { skipUnauthorizedHandler: true },
+      );
+    });
+    const sidebar = screen.getByLabelText('Studio sidebar');
+    expect(within(sidebar).queryByRole('button', { name: /Website & Theme/i })).toBeNull();
   });
 
   it('hides Website & Theme button for editor and reviewer roles', () => {
@@ -141,16 +162,22 @@ describe('AppShell Website & Theme SSO button', () => {
   it('calls POST /api/v1/auth/sites-handoff with activeSpace.slug and opens returned URL', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
     const handoffUrl = 'https://sites.kistcms.org.uk/auth/handoff?token=abc.def';
-    mockApiFetch.mockResolvedValueOnce({
-      url: handoffUrl,
-      expiresAt: '2026-12-27T18:00:00.000Z',
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/auth/sites-status')) {
+        return { enabled: true, hosted: true, siteUrl: 'https://forth-pantry.sites.kistcms.uk' };
+      }
+      return {
+        url: handoffUrl,
+        expiresAt: '2026-12-27T18:00:00.000Z',
+      };
     });
 
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     renderShell();
 
     const sidebar = screen.getByLabelText('Studio sidebar');
-    fireEvent.click(within(sidebar).getByRole('button', { name: /Website & Theme/i }));
+    const btn = await within(sidebar).findByRole('button', { name: /Website & Theme/i });
+    fireEvent.click(btn);
 
     await waitFor(() => {
       expect(mockApiFetch).toHaveBeenCalledWith('/api/v1/auth/sites-handoff', {
@@ -166,11 +193,17 @@ describe('AppShell Website & Theme SSO button', () => {
 
   it('displays an inline accessible error (role="alert") when handoff request fails', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
-    mockApiFetch.mockRejectedValueOnce(new Error('Kist Sites SSO handoff is not configured.'));
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/auth/sites-status')) {
+        return { enabled: true, hosted: true, siteUrl: 'https://forth-pantry.sites.kistcms.uk' };
+      }
+      throw new Error('Kist Sites SSO handoff is not configured.');
+    });
 
     renderShell();
     const sidebar = screen.getByLabelText('Studio sidebar');
-    fireEvent.click(within(sidebar).getByRole('button', { name: /Website & Theme/i }));
+    const btn = await within(sidebar).findByRole('button', { name: /Website & Theme/i });
+    fireEvent.click(btn);
 
     const alert = await within(sidebar).findByRole('alert');
     expect(alert.textContent).toContain('Kist Sites SSO handoff is not configured.');
@@ -178,18 +211,25 @@ describe('AppShell Website & Theme SSO button', () => {
 
   it('rejects unsafe javascript: URLs without calling window.open and displays an inline error', async () => {
     setupAuth({ kistSitesEnabled: true, role: 'admin', isSuperAdmin: false });
-    mockApiFetch.mockResolvedValueOnce({
-      url: 'javascript:alert(1)',
-      expiresAt: '2026-12-27T18:00:00.000Z',
+    mockApiFetch.mockImplementation(async (path: string) => {
+      if (path.startsWith('/api/v1/auth/sites-status')) {
+        return { enabled: true, hosted: true, siteUrl: 'https://forth-pantry.sites.kistcms.uk' };
+      }
+      return {
+        url: 'javascript:alert(1)',
+        expiresAt: '2026-12-27T18:00:00.000Z',
+      };
     });
 
     const openSpy = vi.spyOn(window, 'open').mockReturnValue({} as Window);
     renderShell();
     const sidebar = screen.getByLabelText('Studio sidebar');
-    fireEvent.click(within(sidebar).getByRole('button', { name: /Website & Theme/i }));
+    const btn = await within(sidebar).findByRole('button', { name: /Website & Theme/i });
+    fireEvent.click(btn);
 
     const alert = await within(sidebar).findByRole('alert');
     expect(alert.textContent).toContain('Invalid Kist Sites URL');
     expect(openSpy).not.toHaveBeenCalled();
   });
 });
+

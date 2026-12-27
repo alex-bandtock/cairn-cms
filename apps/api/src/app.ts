@@ -24,7 +24,7 @@ import {
 } from './auth/google-oauth.js';
 import { createRateLimiter, type RateLimiter } from './auth/rate-limit.js';
 import { requireAuth, resolveSpace } from './auth/rbac.js';
-import { handleSitesHandoff } from './auth/sites-handoff.js';
+import { handleSitesHandoff, handleSitesStatus } from './auth/sites-handoff.js';
 import { csrfProtection } from './auth/csrf.js';
 import {
   StorageOperationError,
@@ -374,7 +374,10 @@ export function createApp(deps: AppDependencies) {
     createWebhookAdminRoutes({ db, env, webhookService }),
   );
 
-  // 6. Kist Sites SSO handoff alias (/api/v1/auth/sites-handoff) — must precede delivery routes
+  // 6. Kist Sites SSO handoff & hosted status aliases — must precede delivery routes
+  app.get('/api/v1/auth/sites-status', requireAuth(db, env), (c) =>
+    handleSitesStatus(c, { db, env }),
+  );
   app.post('/api/v1/auth/sites-handoff', requireAuth(db, env), (c) =>
     handleSitesHandoff(c, { db, env }),
   );

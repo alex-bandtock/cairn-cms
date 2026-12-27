@@ -227,3 +227,106 @@ export async function handleSitesHandoff(
     expiresAt: new Date(payload.exp * 1000).toISOString(),
   });
 }
+
+interface SitesStatusCacheEntry {
+  hosted: boolean;
+  siteUrl: string | null;
+  expiresAtMs: number;
+}
+
+const SITES_STATUS_CACHE_TTL_MS = 30_000;
+const sitesStatusCache = new Map<string, SitesStatusCacheEntry>();
+
+export function clearSitesStatusCache(): void {
+  sitesStatusCache.clear();
+}
+
+export async function handleSitesStatus(
+  c: Context<AppEnv>,
+  deps: { db: KistDb; env: Env; fetchImpl?: typeof fetch },
+) {
+  const { db, env } = deps;
+  const fetchFn = deps.fetchImpl ?? fetch;
+  const user = c.get('user');
+  if (!user) {
+    throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+  }
+
+  c.header('Cache-Control', 'no-store');
+
+  if (!isKistSitesSsoConfigured(env)) {
+    return c.json({ enabled: false, hosted: false, siteUrl: null });
+  }
+
+  const spaceSlug = c.req.query('spaceSlug')?.trim();
+  if (!spaceSlug) {
+    throw new AppError(400, 'BAD_REQUEST', 'spaceSlug query parameter is required');
+  }
+
+  const space = await findSpaceByIdentifier(db, spaceSlug);
+  if (!space) {
+    throw new AppError(404, 'SPACE_NOT_FOUND', 'Space not found');
+  }
+
+  if (!user.isSuperAdmin) {
+    const memberships = await db
+      .select({ role: spaceMembers.role })
+      .from(spaceMembers)
+      .where(
+        and(eq(spaceMembers.spaceId, space.id), eq(spaceMembers.userId, user.id)),
+      )
+      .limit(1);
+    const membership = memberships[0];
+    if (!membership || membership.role !== 'admin') {
+      return c.json({ enabled: true, hosted: false, siteUrl: null });
+    }
+  }
+
+  // If provisioning secret is not configured, fall back to enabled=true, hosted=true
+  if (!env.KIST_SITES_PROVISION_SECRET) {
+    return c.json({ enabled: true, hosted: true, siteUrl: null });
+  }
+
+  const now = Date.now();
+  const cached = sitesStatusCache.get(space.slug);
+  if (cached && cached.expiresAtMs > now) {
+    return c.json({ enabled: true, hosted: cached.hosted, siteUrl: cached.siteUrl });
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 3_000);
+  try {
+    const baseUrl = env.KIST_SITES_URL!.replace(/\/+$/, '');
+    const res = await fetchFn(
+      `${baseUrl}/api/v1/provision/${encodeURIComponent(space.slug)}`,
+      {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${env.KIST_SITES_PROVISION_SECRET}`,
+          Accept: 'application/json',
+        },
+        signal: controller.signal,
+      },
+    );
+    if (!res.ok) {
+      return c.json({ enabled: true, hosted: false, siteUrl: null });
+    }
+    const data = (await res.json()) as {
+      hosted?: boolean;
+      site?: { url?: string | null } | null;
+    };
+    const hosted = Boolean(data?.hosted);
+    const siteUrl = typeof data?.site?.url === 'string' ? data.site.url : null;
+    sitesStatusCache.set(space.slug, {
+      hosted,
+      siteUrl,
+      expiresAtMs: now + SITES_STATUS_CACHE_TTL_MS,
+    });
+    return c.json({ enabled: true, hosted, siteUrl });
+  } catch {
+    return c.json({ enabled: true, hosted: false, siteUrl: null });
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
