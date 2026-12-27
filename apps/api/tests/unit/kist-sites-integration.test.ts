@@ -925,3 +925,102 @@ describe('Delegated X-Kist-Sites-Actor authentication', () => {
   });
 });
 
+describe('OAuth2-style GET /api/auth/sites-authorize', () => {
+  it('redirects unauthenticated browser requests to /login?next=... preserving state', async () => {
+    const app = createApp({
+      db: createMockAuthDb({
+        sessionUser: null,
+        spaceList: [],
+        memberships: [],
+      }),
+      pool: { query: vi.fn() } as unknown as Pool,
+      env: makeBaseEnv({
+        KIST_SITES_URL: 'https://sites.kistcms.org.uk',
+        KIST_SITES_SSO_SECRET: TEST_SSO_SECRET,
+      }),
+      storage: createStubStorage(),
+    });
+
+    const res = await app.request('/api/auth/sites-authorize?state=abc_123-xyz');
+    expect(res.status).toBe(302);
+    expect(res.headers.get('cache-control')).toContain('no-store');
+    expect(res.headers.get('location')).toBe(
+      `/login?next=${encodeURIComponent('/api/auth/sites-authorize?state=abc_123-xyz')}`,
+    );
+  });
+
+  it('redirects authenticated admin or editor to Kist Sites /auth/handoff with signed token and echoed state', async () => {
+    for (const role of ['admin', 'editor'] as const) {
+      const user = makeUserRow({ id: `u-${role}`, email: `${role}@forthpantry.org.uk` });
+      const space = makeSpaceRow({ slug: 'forth-community-pantry' });
+      const app = createApp({
+        db: createMockAuthDb({
+          sessionUser: user,
+          spaceList: [space],
+          memberships: [{ spaceId: space.id, userId: user.id, role }],
+        }),
+        pool: { query: vi.fn() } as unknown as Pool,
+        env: makeBaseEnv({
+          KIST_SITES_URL: 'https://sites.kistcms.org.uk',
+          KIST_SITES_SSO_SECRET: TEST_SSO_SECRET,
+        }),
+        storage: createStubStorage(),
+      });
+
+      const res = await app.request('/api/auth/sites-authorize?state=oauth-state-999', {
+        headers: { Cookie: 'kist_session=valid-test-token' },
+      });
+      expect(res.status).toBe(302);
+      expect(res.headers.get('cache-control')).toContain('no-store');
+      const location = res.headers.get('location') ?? '';
+      const redirectUrl = new URL(location);
+      expect(redirectUrl.origin).toBe('https://sites.kistcms.org.uk');
+      expect(redirectUrl.pathname).toBe('/auth/handoff');
+      expect(redirectUrl.searchParams.get('state')).toBe('oauth-state-999');
+
+      const token = redirectUrl.searchParams.get('token') ?? '';
+      const [encoded, sig] = token.split('.');
+      expect(encoded).toBeTruthy();
+      expect(sig).toBeTruthy();
+      const expectedSig = crypto
+        .createHmac('sha256', TEST_SSO_SECRET)
+        .update(encoded!, 'utf8')
+        .digest('base64url');
+      expect(sig).toBe(expectedSig);
+      const parsed = JSON.parse(Buffer.from(encoded!, 'base64url').toString('utf8')) as {
+        userId: string;
+        spaceSlug: string;
+        role: string;
+      };
+      expect(parsed.userId).toBe(user.id);
+      expect(parsed.spaceSlug).toBe(space.slug);
+      expect(parsed.role).toBe(role);
+    }
+  });
+
+  it('redirects authenticated reviewer with no eligible space to Kist Sites /?authError=no_access', async () => {
+    const user = makeUserRow({ id: 'u-reviewer', email: 'reviewer@forthpantry.org.uk' });
+    const space = makeSpaceRow({ slug: 'forth-community-pantry' });
+    const app = createApp({
+      db: createMockAuthDb({
+        sessionUser: user,
+        spaceList: [space],
+        memberships: [{ spaceId: space.id, userId: user.id, role: 'reviewer' }],
+      }),
+      pool: { query: vi.fn() } as unknown as Pool,
+      env: makeBaseEnv({
+        KIST_SITES_URL: 'https://sites.kistcms.org.uk',
+        KIST_SITES_SSO_SECRET: TEST_SSO_SECRET,
+      }),
+      storage: createStubStorage(),
+    });
+
+    const res = await app.request('/api/auth/sites-authorize?state=rev-state', {
+      headers: { Cookie: 'kist_session=valid-test-token' },
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get('location')).toBe('https://sites.kistcms.org.uk/?authError=no_access');
+  });
+});
+
+

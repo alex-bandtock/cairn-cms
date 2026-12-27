@@ -3,11 +3,12 @@ import type { Context } from 'hono';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import type { KistDb } from '../db/index.js';
-import { spaceMembers } from '../db/schema.js';
+import { spaceMembers, type UserRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
 import { assertCsrfValid } from './csrf.js';
 import { findSpaceByIdentifier } from './rbac.js';
+import { getSessionCookie, setSessionCookie, validateSession } from './session.js';
 import { getUserSpaces } from '../tenancy/bootstrap.js';
 import { AppError } from '../errors.js';
 import { noNulBytes } from '../utils/request-validation.js';
@@ -182,49 +183,19 @@ export function isKistSitesSsoConfigured(env: Env): boolean {
   return Boolean(env.KIST_SITES_URL && env.KIST_SITES_SSO_SECRET);
 }
 
-export async function handleSitesHandoff(
-  c: Context<AppEnv>,
-  deps: { db: KistDb; env: Env },
-) {
-  const { db, env } = deps;
-  const user = c.get('user');
-  if (!user) {
-    throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
-  }
-
-  assertCsrfValid(c, env);
-
-  if (!env.KIST_SITES_URL || !env.KIST_SITES_SSO_SECRET) {
-    throw new AppError(
-      501,
-      'NOT_CONFIGURED',
-      'Kist Sites SSO handoff is not configured.',
-    );
-  }
-
-  let body: z.infer<typeof sitesHandoffBodySchema> = undefined;
-  const rawText = await c.req.text();
-  if (rawText.trim().length > 0) {
-    let parsedJson: unknown;
-    try {
-      parsedJson = JSON.parse(rawText);
-    } catch {
-      throw new AppError(400, 'INVALID_JSON', 'Request body must be valid JSON');
-    }
-    body = sitesHandoffBodySchema.parse(parsedJson);
-  }
-
-  const identifier = body?.spaceSlug || body?.spaceId;
-
-  let targetSpace: { id: string; slug: string };
-  let role: KistSitesHandoffRole;
-
+export async function resolveEligibleKistSitesSpace(
+  db: KistDb,
+  env: Env,
+  user: UserRow,
+  identifier?: string,
+): Promise<{ targetSpace: { id: string; slug: string }; role: KistSitesHandoffRole }> {
   if (identifier) {
     const space = await findSpaceByIdentifier(db, identifier);
     if (!space) {
       throw new AppError(404, 'SPACE_NOT_FOUND', 'Space not found');
     }
 
+    let role: KistSitesHandoffRole;
     if (user.isSuperAdmin) {
       role = 'super_admin';
     } else {
@@ -258,50 +229,94 @@ export async function handleSitesHandoff(
       role = membership.role;
     }
 
-    targetSpace = { id: space.id, slug: space.slug };
-  } else {
-    const userSpaces = await getUserSpaces(db, user);
-    if (userSpaces.length === 0) {
-      throw new AppError(
-        404,
-        'SPACE_NOT_FOUND',
-        'No accessible space found for Kist Sites handoff',
-      );
-    }
-
-    const eligibleSpaces = userSpaces.filter(
-      (s) => user.isSuperAdmin || s.role === 'admin' || s.role === 'editor',
-    );
-    if (eligibleSpaces.length === 0) {
-      throw new AppError(
-        403,
-        'FORBIDDEN',
-        'Only space administrators and editors can access Kist Sites',
-      );
-    }
-
-    const activeEligibleSpaces = eligibleSpaces.filter((s) => s.status === 'active');
-    if (!user.isSuperAdmin && activeEligibleSpaces.length === 0) {
-      throw new AppError(
-        403,
-        'SPACE_SUSPENDED',
-        'This space is currently suspended or archived',
-      );
-    }
-
-    const candidateSpaces =
-      activeEligibleSpaces.length > 0 ? activeEligibleSpaces : eligibleSpaces;
-    const preferred =
-      candidateSpaces.find((s) => s.slug === env.DEFAULT_SPACE_SLUG) ??
-      candidateSpaces[0]!;
-
-    targetSpace = { id: preferred.id, slug: preferred.slug };
-    role = user.isSuperAdmin
-      ? 'super_admin'
-      : preferred.role === 'admin'
-        ? 'admin'
-        : 'editor';
+    return { targetSpace: { id: space.id, slug: space.slug }, role };
   }
+
+  const userSpaces = await getUserSpaces(db, user);
+  if (userSpaces.length === 0) {
+    throw new AppError(
+      404,
+      'SPACE_NOT_FOUND',
+      'No accessible space found for Kist Sites handoff',
+    );
+  }
+
+  const eligibleSpaces = userSpaces.filter(
+    (s) => user.isSuperAdmin || s.role === 'admin' || s.role === 'editor',
+  );
+  if (eligibleSpaces.length === 0) {
+    throw new AppError(
+      403,
+      'FORBIDDEN',
+      'Only space administrators and editors can access Kist Sites',
+    );
+  }
+
+  const activeEligibleSpaces = eligibleSpaces.filter((s) => s.status === 'active');
+  if (!user.isSuperAdmin && activeEligibleSpaces.length === 0) {
+    throw new AppError(
+      403,
+      'SPACE_SUSPENDED',
+      'This space is currently suspended or archived',
+    );
+  }
+
+  const candidateSpaces =
+    activeEligibleSpaces.length > 0 ? activeEligibleSpaces : eligibleSpaces;
+  const preferred =
+    candidateSpaces.find((s) => s.slug === env.DEFAULT_SPACE_SLUG) ??
+    candidateSpaces[0]!;
+
+  const role: KistSitesHandoffRole = user.isSuperAdmin
+    ? 'super_admin'
+    : preferred.role === 'admin'
+      ? 'admin'
+      : 'editor';
+
+  return { targetSpace: { id: preferred.id, slug: preferred.slug }, role };
+}
+
+const SAFE_STATE_REGEX = /^[A-Za-z0-9._~-]{1,128}$/;
+
+export async function handleSitesHandoff(
+  c: Context<AppEnv>,
+  deps: { db: KistDb; env: Env },
+) {
+  const { db, env } = deps;
+  const user = c.get('user');
+  if (!user) {
+    throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+  }
+
+  assertCsrfValid(c, env);
+
+  if (!env.KIST_SITES_URL || !env.KIST_SITES_SSO_SECRET) {
+    throw new AppError(
+      501,
+      'NOT_CONFIGURED',
+      'Kist Sites SSO handoff is not configured.',
+    );
+  }
+
+  let body: z.infer<typeof sitesHandoffBodySchema> = undefined;
+  const rawText = await c.req.text();
+  if (rawText.trim().length > 0) {
+    let parsedJson: unknown;
+    try {
+      parsedJson = JSON.parse(rawText);
+    } catch {
+      throw new AppError(400, 'INVALID_JSON', 'Request body must be valid JSON');
+    }
+    body = sitesHandoffBodySchema.parse(parsedJson);
+  }
+
+  const identifier = body?.spaceSlug || body?.spaceId;
+  const { targetSpace, role } = await resolveEligibleKistSitesSpace(
+    db,
+    env,
+    user,
+    identifier,
+  );
 
   const payload = createKistSitesHandoffPayload({
     userId: user.id,
@@ -319,6 +334,77 @@ export async function handleSitesHandoff(
     url,
     expiresAt: new Date(payload.exp * 1000).toISOString(),
   });
+}
+
+export async function handleSitesAuthorize(
+  c: Context<AppEnv>,
+  deps: { db: KistDb; env: Env },
+) {
+  const { db, env } = deps;
+  c.header('Cache-Control', 'no-store');
+
+  if (!env.KIST_SITES_URL || !env.KIST_SITES_SSO_SECRET) {
+    throw new AppError(
+      501,
+      'NOT_CONFIGURED',
+      'Kist Sites SSO handoff is not configured.',
+    );
+  }
+
+  const rawState = c.req.query('state')?.trim();
+  const state = rawState && SAFE_STATE_REGEX.test(rawState) ? rawState : undefined;
+  const rawSpaceSlug = c.req.query('spaceSlug')?.trim();
+  const spaceSlug =
+    rawSpaceSlug && rawSpaceSlug.length > 0 && rawSpaceSlug.length <= 120 && noNulBytes(rawSpaceSlug)
+      ? rawSpaceSlug
+      : undefined;
+
+  const sitesBaseUrl = env.KIST_SITES_URL.replace(/\/+$/, '');
+
+  const rawToken = getSessionCookie(c);
+  let user: UserRow | null = null;
+  if (rawToken) {
+    const validated = await validateSession(db, rawToken);
+    if (validated) {
+      if (validated.refreshed) {
+        setSessionCookie(c, rawToken, env);
+      }
+      user = validated.user;
+    }
+  }
+
+  if (!user) {
+    const qs = new URLSearchParams();
+    if (state) qs.set('state', state);
+    if (spaceSlug) qs.set('spaceSlug', spaceSlug);
+    const authorizePath = qs.toString()
+      ? `/api/auth/sites-authorize?${qs.toString()}`
+      : '/api/auth/sites-authorize';
+    return c.redirect(`/login?next=${encodeURIComponent(authorizePath)}`, 302);
+  }
+
+  let resolved: { targetSpace: { id: string; slug: string }; role: KistSitesHandoffRole };
+  try {
+    resolved = await resolveEligibleKistSitesSpace(db, env, user, spaceSlug);
+  } catch (err) {
+    if (err instanceof AppError && (err.status === 403 || err.status === 404)) {
+      return c.redirect(`${sitesBaseUrl}/?authError=no_access`, 302);
+    }
+    throw err;
+  }
+
+  const payload = createKistSitesHandoffPayload({
+    userId: user.id,
+    email: user.email,
+    spaceId: resolved.targetSpace.id,
+    spaceSlug: resolved.targetSpace.slug,
+    role: resolved.role,
+  });
+
+  const token = signKistSitesHandoffToken(payload, env.KIST_SITES_SSO_SECRET);
+  const redirectQs = new URLSearchParams({ token });
+  if (state) redirectQs.set('state', state);
+  return c.redirect(`${sitesBaseUrl}/auth/handoff?${redirectQs.toString()}`, 302);
 }
 
 interface SitesStatusCacheEntry {

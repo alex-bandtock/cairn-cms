@@ -1,4 +1,4 @@
-import React, { useId, useState } from 'react';
+import React, { useEffect, useId, useState } from 'react';
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router-dom';
 import { usePageTitle } from '../components/AppShell';
 import { FieldWrapper } from '../components/FieldWrapper';
@@ -17,6 +17,7 @@ export function LoginPage() {
   const [searchParams] = useSearchParams();
 
   const nextPath = isSafeRedirectPath(searchParams.get('next'));
+  const isApiAuthorizeRedirect = nextPath.startsWith('/api/auth/sites-authorize');
   const oauthErrorParam = searchParams.get('error');
 
   const [email, setEmail] = useState('');
@@ -33,7 +34,23 @@ export function LoginPage() {
 
   const idPrefix = useId();
 
+  useEffect(() => {
+    if (user && isApiAuthorizeRedirect) {
+      window.location.assign(nextPath);
+    }
+  }, [user, isApiAuthorizeRedirect, nextPath]);
+
   if (user) {
+    if (isApiAuthorizeRedirect) {
+      return (
+        <div className="auth-shell">
+          <main id="main-content" className="auth-card row" role="status" aria-live="polite">
+            <div className="spinner" aria-hidden="true" />
+            <span>Redirecting to Kist Sites…</span>
+          </main>
+        </div>
+      );
+    }
     return <Navigate to={nextPath} replace />;
   }
 
@@ -61,7 +78,11 @@ export function LoginPage() {
       });
       hydrateSession(res);
       announce(`Signed in as ${res.user.name}`);
-      navigate(nextPath, { replace: true });
+      if (isApiAuthorizeRedirect) {
+        window.location.assign(nextPath);
+      } else {
+        navigate(nextPath, { replace: true });
+      }
     } catch (err) {
       if (err instanceof StudioApiError) {
         if (err.code === 'RATE_LIMITED') {

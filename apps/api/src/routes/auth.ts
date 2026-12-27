@@ -45,6 +45,7 @@ import {
 import { getClientIp, type RateLimiter } from '../auth/rate-limit.js';
 import { requireAuth } from '../auth/rbac.js';
 import {
+  handleSitesAuthorize,
   handleSitesHandoff,
   handleSitesStatus,
   isKistSitesSsoConfigured,
@@ -357,6 +358,11 @@ export function createAuthRoutes(deps: {
   // GET /api/auth/sites-status
   app.get('/sites-status', requireAuth(db, env), (c) =>
     handleSitesStatus(c, { db, env }),
+  );
+
+  // GET /api/auth/sites-authorize (OAuth2-style browser authorize redirect for Kist Sites)
+  app.get('/sites-authorize', (c) =>
+    handleSitesAuthorize(c, { db, env }),
   );
 
   // POST /api/auth/sites-handoff
