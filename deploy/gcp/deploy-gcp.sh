@@ -421,10 +421,21 @@ fi
 command -v gcloud >/dev/null 2>&1 || die "gcloud CLI not found. Install Google Cloud SDK first."
 command -v openssl >/dev/null 2>&1 || die "openssl not found in PATH."
 
+# Under access-token auth (e.g. headless/remote environments), gcloud does not
+# automatically bind quota to --project; pass --billing-project for project-scoped
+# APIs (omitted on gcloud services and gcloud projects).
+gcloud_scoped() {
+  if [[ -n "${CLOUDSDK_AUTH_ACCESS_TOKEN:-}${CLOUDSDK_AUTH_ACCESS_TOKEN_FILE:-}" ]]; then
+    gcloud "$@" --billing-project="$PROJECT_ID"
+  else
+    gcloud "$@"
+  fi
+}
+
 secret_has_enabled_version() {
   local secret_name="$1"
   local versions=""
-  versions="$(gcloud secrets versions list "$secret_name" \
+  versions="$(gcloud_scoped secrets versions list "$secret_name" \
     --project="$PROJECT_ID" \
     --filter="state=ENABLED" \
     --format="value(name)" 2>/dev/null || true)"
@@ -433,14 +444,14 @@ secret_has_enabled_version() {
 
 ensure_secret_exists() {
   local secret_name="$1"
-  if ! gcloud secrets describe "$secret_name" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  if ! gcloud_scoped secrets describe "$secret_name" --project="$PROJECT_ID" >/dev/null 2>&1; then
     log "Creating Secret Manager secret '${secret_name}' (user-managed in ${REGION})..."
-    gcloud secrets create "$secret_name" \
+    gcloud_scoped secrets create "$secret_name" \
       --project="$PROJECT_ID" \
       --replication-policy="user-managed" \
       --locations="$REGION"
   fi
-  gcloud secrets add-iam-policy-binding "$secret_name" \
+  gcloud_scoped secrets add-iam-policy-binding "$secret_name" \
     --project="$PROJECT_ID" \
     --member="serviceAccount:${SA_EMAIL}" \
     --role="roles/secretmanager.secretAccessor" \
@@ -451,25 +462,25 @@ log "1/9 Enabling required Google Cloud APIs in project '${PROJECT_ID}'..."
 gcloud services enable "${APIS[@]}" --project="$PROJECT_ID"
 
 log "2/9 Ensuring least-privilege service account '${SA_EMAIL}'..."
-if ! gcloud iam service-accounts describe "$SA_EMAIL" --project="$PROJECT_ID" >/dev/null 2>&1; then
-  gcloud iam service-accounts create "$SA_NAME" \
+if ! gcloud_scoped iam service-accounts describe "$SA_EMAIL" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud_scoped iam service-accounts create "$SA_NAME" \
     --project="$PROJECT_ID" \
     --display-name="Cairn CMS Cloud Run (${SERVICE_NAME})"
 fi
 
 log "3/9 Ensuring Artifact Registry repository & container image..."
 if [[ -z "$IMAGE_URI" ]]; then
-  if ! gcloud artifacts repositories describe "$AR_REPO" \
+  if ! gcloud_scoped artifacts repositories describe "$AR_REPO" \
     --location="$REGION" \
     --project="$PROJECT_ID" >/dev/null 2>&1; then
-    gcloud artifacts repositories create "$AR_REPO" \
+    gcloud_scoped artifacts repositories create "$AR_REPO" \
       --project="$PROJECT_ID" \
       --location="$REGION" \
       --repository-format=docker \
       --description="Cairn CMS container images"
   fi
   log "Building and pushing container image via Cloud Build -> ${RESOLVED_IMAGE}..."
-  gcloud builds submit "$REPO_ROOT" \
+  gcloud_scoped builds submit "$REPO_ROOT" \
     --project="$PROJECT_ID" \
     --region="$REGION" \
     --tag="$RESOLVED_IMAGE"
@@ -478,19 +489,19 @@ else
 fi
 
 log "4/9 Ensuring private GCS media bucket 'gs://${MEDIA_BUCKET}' in ${REGION}..."
-if ! gcloud storage buckets describe "gs://${MEDIA_BUCKET}" --project="$PROJECT_ID" >/dev/null 2>&1; then
-  gcloud storage buckets create "gs://${MEDIA_BUCKET}" \
+if ! gcloud_scoped storage buckets describe "gs://${MEDIA_BUCKET}" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  gcloud_scoped storage buckets create "gs://${MEDIA_BUCKET}" \
     --project="$PROJECT_ID" \
     --location="$REGION" \
     --default-storage-class=STANDARD \
     --uniform-bucket-level-access \
     --public-access-prevention
 fi
-gcloud storage buckets update "gs://${MEDIA_BUCKET}" \
+gcloud_scoped storage buckets update "gs://${MEDIA_BUCKET}" \
   --project="$PROJECT_ID" \
   --versioning \
   --quiet >/dev/null
-gcloud storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
+gcloud_scoped storage buckets add-iam-policy-binding "gs://${MEDIA_BUCKET}" \
   --project="$PROJECT_ID" \
   --member="serviceAccount:${SA_EMAIL}" \
   --role="roles/storage.objectAdmin" \
@@ -500,9 +511,9 @@ log "5/9 Configuring PostgreSQL database..."
 ensure_secret_exists "$SECRET_DB"
 
 if [[ "$USE_CLOUD_SQL" == "true" ]]; then
-  if ! gcloud sql instances describe "$SQL_INSTANCE" --project="$PROJECT_ID" >/dev/null 2>&1; then
+  if ! gcloud_scoped sql instances describe "$SQL_INSTANCE" --project="$PROJECT_ID" >/dev/null 2>&1; then
     log "Creating Cloud SQL PostgreSQL 16 instance '${SQL_INSTANCE}' (${DB_TIER}, ${REGION})..."
-    gcloud sql instances create "$SQL_INSTANCE" \
+    gcloud_scoped sql instances create "$SQL_INSTANCE" \
       --project="$PROJECT_ID" \
       --database-version=POSTGRES_16 \
       --tier="$DB_TIER" \
@@ -517,16 +528,16 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
       --ssl-mode=ENCRYPTED_ONLY
   else
     log "Cloud SQL instance '${SQL_INSTANCE}' already exists; ensuring max_connections=60..."
-    gcloud sql instances patch "$SQL_INSTANCE" \
+    gcloud_scoped sql instances patch "$SQL_INSTANCE" \
       --project="$PROJECT_ID" \
       --database-flags=max_connections=60 \
       --quiet >/dev/null
   fi
 
-  if ! gcloud sql databases describe cairn \
+  if ! gcloud_scoped sql databases describe cairn \
     --instance="$SQL_INSTANCE" \
     --project="$PROJECT_ID" >/dev/null 2>&1; then
-    gcloud sql databases create cairn \
+    gcloud_scoped sql databases create cairn \
       --instance="$SQL_INSTANCE" \
       --project="$PROJECT_ID"
   fi
@@ -538,22 +549,22 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
 
   if ! secret_has_enabled_version "$SECRET_DB"; then
     DB_PASS="$(openssl rand -hex 24)"
-    SQL_USERS="$(gcloud sql users list --instance="$SQL_INSTANCE" --project="$PROJECT_ID" --format="value(name)")"
+    SQL_USERS="$(gcloud_scoped sql users list --instance="$SQL_INSTANCE" --project="$PROJECT_ID" --format="value(name)")"
     if grep -qx "cairn" <<< "$SQL_USERS"; then
-      gcloud sql users set-password cairn \
+      gcloud_scoped sql users set-password cairn \
         --instance="$SQL_INSTANCE" \
         --project="$PROJECT_ID" \
         --password="$DB_PASS" \
         --quiet >/dev/null
     else
-      gcloud sql users create cairn \
+      gcloud_scoped sql users create cairn \
         --instance="$SQL_INSTANCE" \
         --project="$PROJECT_ID" \
         --password="$DB_PASS" \
         --quiet >/dev/null
     fi
     DB_URL="postgresql://cairn:${DB_PASS}@localhost/cairn?host=/cloudsql/${SQL_CONNECTION_NAME}"
-    printf '%s' "$DB_URL" | gcloud secrets versions add "$SECRET_DB" \
+    printf '%s' "$DB_URL" | gcloud_scoped secrets versions add "$SECRET_DB" \
       --project="$PROJECT_ID" \
       --data-file=- >/dev/null
     unset DB_PASS DB_URL
@@ -562,7 +573,7 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
   fi
 else
   log "Using external PostgreSQL database ($(redact_db_url "$EXTERNAL_DB")); skipping Cloud SQL."
-  printf '%s' "$EXTERNAL_DB" | gcloud secrets versions add "$SECRET_DB" \
+  printf '%s' "$EXTERNAL_DB" | gcloud_scoped secrets versions add "$SECRET_DB" \
     --project="$PROJECT_ID" \
     --data-file=- >/dev/null
 fi
@@ -571,7 +582,7 @@ log "6/9 Ensuring session and cron secrets in Secret Manager..."
 ensure_secret_exists "$SECRET_SESSION"
 if ! secret_has_enabled_version "$SECRET_SESSION"; then
   SESSION_VAL="$(openssl rand -hex 32)"
-  printf '%s' "$SESSION_VAL" | gcloud secrets versions add "$SECRET_SESSION" \
+  printf '%s' "$SESSION_VAL" | gcloud_scoped secrets versions add "$SECRET_SESSION" \
     --project="$PROJECT_ID" \
     --data-file=- >/dev/null
   unset SESSION_VAL
@@ -580,7 +591,7 @@ fi
 ensure_secret_exists "$SECRET_CRON"
 if ! secret_has_enabled_version "$SECRET_CRON"; then
   CRON_VAL="$(openssl rand -hex 32)"
-  printf '%s' "$CRON_VAL" | gcloud secrets versions add "$SECRET_CRON" \
+  printf '%s' "$CRON_VAL" | gcloud_scoped secrets versions add "$SECRET_CRON" \
     --project="$PROJECT_ID" \
     --data-file=- >/dev/null
   unset CRON_VAL
@@ -638,10 +649,10 @@ if [[ "$USE_CLOUD_SQL" == "true" ]]; then
   RUN_ARGS+=(--add-cloudsql-instances="$SQL_CONNECTION_NAME")
 fi
 
-gcloud "${RUN_ARGS[@]}"
+gcloud_scoped "${RUN_ARGS[@]}"
 
 log "8/9 Resolving live Cloud Run URL and syncing APP_URL..."
-SERVICE_URL="$(gcloud run services describe "$SERVICE_NAME" \
+SERVICE_URL="$(gcloud_scoped run services describe "$SERVICE_NAME" \
   --project="$PROJECT_ID" \
   --region="$REGION" \
   --format='value(status.url)')"
@@ -649,13 +660,13 @@ SERVICE_URL="$(gcloud run services describe "$SERVICE_NAME" \
 
 FINAL_APP_URL="${APP_URL:-$SERVICE_URL}"
 if [[ -z "$APP_URL" ]]; then
-  CURRENT_APP_URL="$(gcloud run services describe "$SERVICE_NAME" \
+  CURRENT_APP_URL="$(gcloud_scoped run services describe "$SERVICE_NAME" \
     --project="$PROJECT_ID" \
     --region="$REGION" \
     --format="value(spec.template.spec.containers[0].env[name=APP_URL].value)" 2>/dev/null || true)"
   if [[ "$CURRENT_APP_URL" != "$SERVICE_URL" ]]; then
     log "Setting APP_URL=${SERVICE_URL} on Cloud Run service..."
-    gcloud run services update "$SERVICE_NAME" \
+    gcloud_scoped run services update "$SERVICE_NAME" \
       --project="$PROJECT_ID" \
       --region="$REGION" \
       --update-env-vars="APP_URL=${SERVICE_URL}" \
@@ -664,15 +675,15 @@ if [[ -z "$APP_URL" ]]; then
 fi
 
 log "9/9 Ensuring Cloud Scheduler job '${SCHEDULER_JOB}' for scheduled publishing..."
-CRON_SECRET_LIVE="$(gcloud secrets versions access latest \
+CRON_SECRET_LIVE="$(gcloud_scoped secrets versions access latest \
   --secret="$SECRET_CRON" \
   --project="$PROJECT_ID")"
 
 SCHEDULER_URI="${SERVICE_URL}/api/internal/cron/publish-scheduled"
-if gcloud scheduler jobs describe "$SCHEDULER_JOB" \
+if gcloud_scoped scheduler jobs describe "$SCHEDULER_JOB" \
   --location="$REGION" \
   --project="$PROJECT_ID" >/dev/null 2>&1; then
-  gcloud scheduler jobs update http "$SCHEDULER_JOB" \
+  gcloud_scoped scheduler jobs update http "$SCHEDULER_JOB" \
     --project="$PROJECT_ID" \
     --location="$REGION" \
     --schedule="$SCHEDULER_SCHEDULE" \
@@ -682,7 +693,7 @@ if gcloud scheduler jobs describe "$SCHEDULER_JOB" \
     --update-headers="Authorization=Bearer ${CRON_SECRET_LIVE},Content-Type=application/json" \
     --quiet >/dev/null
 else
-  gcloud scheduler jobs create http "$SCHEDULER_JOB" \
+  gcloud_scoped scheduler jobs create http "$SCHEDULER_JOB" \
     --project="$PROJECT_ID" \
     --location="$REGION" \
     --schedule="$SCHEDULER_SCHEDULE" \
