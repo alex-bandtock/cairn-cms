@@ -86,6 +86,12 @@ export function assertCsrfValid(c: Context, env: Env): void {
     return;
   }
 
+  // Server-to-server delegated actor assertions are authenticated via a 30s
+  // HMAC-SHA256 signature bound to the space, not browser cookies.
+  if (c.get('authMethod') === 'sites_actor') {
+    return;
+  }
+
   const allowedOrigins = getAllowedOrigins(c, env);
 
   const originHeader = c.req.header('origin')?.trim();

@@ -4,9 +4,12 @@ import type { Pool } from 'pg';
 import { WEBHOOK_EVENTS } from '@kist-cms/shared';
 import { parseEnv, type Env } from '../../src/config/env.js';
 import {
+  KIST_SITES_ACTOR_TTL_SECONDS,
   KIST_SITES_HANDOFF_TTL_SECONDS,
   createKistSitesHandoffPayload,
+  signKistSitesActorHeader,
   signKistSitesHandoffToken,
+  verifyKistSitesActorHeader,
   type KistSitesHandoffPayload,
 } from '../../src/auth/sites-handoff.js';
 import { provisionKistSiteForSpace } from '../../src/tenancy/sites-provision.js';
@@ -145,6 +148,7 @@ function createMockAuthDb(state: {
         const chain = {
           innerJoin: () => chain,
           where: () => chain,
+          groupBy: () => chain,
           orderBy: () => chain,
           limit: () => Promise.resolve(resolveRows()),
           then: (
@@ -364,9 +368,9 @@ describe('Kist Sites SSO Handoff token & endpoints', () => {
         expect(body.error.code).toBe('NOT_CONFIGURED');
       });
 
-      it('rejects editor, reviewer, and non-members with 403 FORBIDDEN', async () => {
+      it('rejects reviewer and non-members with 403 FORBIDDEN', async () => {
         const space = makeSpaceRow();
-        for (const role of ['editor', 'reviewer', null] as const) {
+        for (const role of ['reviewer', null] as const) {
           const user = makeUserRow({ isSuperAdmin: false });
           const app = createApp({
             db: createMockAuthDb({
@@ -397,6 +401,42 @@ describe('Kist Sites SSO Handoff token & endpoints', () => {
           const body = (await res.json()) as { error: { code: string } };
           expect(body.error.code).toBe('FORBIDDEN');
         }
+      });
+
+      it('returns 200 with a valid signed handoff URL for space editor', async () => {
+        const space = makeSpaceRow();
+        const user = makeUserRow({ isSuperAdmin: false });
+        const app = createApp({
+          db: createMockAuthDb({
+            sessionUser: user,
+            spaceList: [space],
+            memberships: [{ spaceId: space.id, userId: user.id, role: 'editor' }],
+          }),
+          pool: { query: vi.fn() } as unknown as Pool,
+          env: makeBaseEnv({
+            KIST_SITES_URL: 'https://sites.kistcms.org.uk',
+            KIST_SITES_SSO_SECRET: TEST_SSO_SECRET,
+          }),
+          storage: createStubStorage(),
+        });
+
+        const res = await app.request(endpoint, {
+          method: 'POST',
+          headers: {
+            Cookie: 'kist_session=valid-test-token',
+            'Content-Type': 'application/json',
+            'X-Kist-CSRF': '1',
+          },
+          body: JSON.stringify({ spaceSlug: space.slug }),
+        });
+        expect(res.status).toBe(200);
+        const body = (await res.json()) as { url: string; expiresAt: string };
+        const token = new URL(body.url).searchParams.get('token')!;
+        const [encoded] = token.split('.') as [string, string];
+        const payload = JSON.parse(
+          Buffer.from(encoded, 'base64url').toString('utf8'),
+        ) as KistSitesHandoffPayload;
+        expect(payload.role).toBe('editor');
       });
 
       it('returns 200 with a valid signed handoff URL for space admin and super_admin', async () => {
@@ -796,3 +836,92 @@ describe('Post-approval Kist Sites provisioning helper', () => {
     expect(errorSpy).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('Delegated X-Kist-Sites-Actor authentication', () => {
+  it('verifies valid 30s HMAC actor headers and rejects expired, tampered, future, or cross-space headers', () => {
+    const now = 1_800_000_000;
+    const payload = {
+      userId: '22222222-2222-4222-8222-222222222222',
+      email: 'editor@forthpantry.org.uk',
+      spaceSlug: 'forth-community-pantry',
+      role: 'editor' as const,
+      iat: now,
+      exp: now + KIST_SITES_ACTOR_TTL_SECONDS,
+    };
+
+    const header = signKistSitesActorHeader(payload, TEST_SSO_SECRET);
+    expect(
+      verifyKistSitesActorHeader(header, TEST_SSO_SECRET, 'forth-community-pantry', now + 5),
+    ).toEqual(payload);
+
+    // Expired
+    expect(
+      verifyKistSitesActorHeader(header, TEST_SSO_SECRET, 'forth-community-pantry', now + 31),
+    ).toBeNull();
+
+    // Cross-space mismatch
+    expect(
+      verifyKistSitesActorHeader(header, TEST_SSO_SECRET, 'other-charity', now + 5),
+    ).toBeNull();
+
+    // Wrong secret / tampered
+    expect(
+      verifyKistSitesActorHeader(header, 'wrong-secret-0123456789abcdef0123456789', 'forth-community-pantry', now + 5),
+    ).toBeNull();
+    expect(
+      verifyKistSitesActorHeader(`${header}x`, TEST_SSO_SECRET, 'forth-community-pantry', now + 5),
+    ).toBeNull();
+
+    // Too-long TTL (> 60s)
+    const longHeader = signKistSitesActorHeader(
+      { ...payload, exp: now + 120 },
+      TEST_SSO_SECRET,
+    );
+    expect(
+      verifyKistSitesActorHeader(longHeader, TEST_SSO_SECRET, 'forth-community-pantry', now + 5),
+    ).toBeNull();
+  });
+
+  it('authenticates delegated actor requests on /api/admin/spaces/:space/content-types without cookie or CSRF', async () => {
+    const space = makeSpaceRow();
+    const user = makeUserRow({ isSuperAdmin: false });
+    const app = createApp({
+      db: createMockAuthDb({
+        sessionUser: user,
+        spaceList: [space],
+        memberships: [{ spaceId: space.id, userId: user.id, role: 'editor' }],
+      }),
+      pool: { query: vi.fn() } as unknown as Pool,
+      env: makeBaseEnv({
+        KIST_SITES_URL: 'https://sites.kistcms.org.uk',
+        KIST_SITES_SSO_SECRET: TEST_SSO_SECRET,
+      }),
+      storage: createStubStorage(),
+    });
+
+    const now = Math.floor(Date.now() / 1000);
+    const actorHeader = signKistSitesActorHeader(
+      {
+        userId: user.id,
+        email: user.email,
+        spaceSlug: space.slug,
+        role: 'editor',
+        iat: now,
+        exp: now + 30,
+      },
+      TEST_SSO_SECRET,
+    );
+
+    const okRes = await app.request(`/api/admin/spaces/${space.slug}/content-types`, {
+      headers: { 'X-Kist-Sites-Actor': actorHeader },
+    });
+    expect(okRes.status).toBe(200);
+
+    // Cross-space reuse rejected with 401
+    const crossRes = await app.request('/api/admin/spaces/other-charity/content-types', {
+      headers: { 'X-Kist-Sites-Actor': actorHeader },
+    });
+    expect(crossRes.status).toBe(401);
+  });
+});
+

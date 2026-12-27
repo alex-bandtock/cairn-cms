@@ -133,7 +133,7 @@ export function AppShell({ title, pageTitle, subtitle, actions, children }: AppS
   const canAccessKistSites = Boolean(
     status?.kistSitesEnabled &&
       activeSpace &&
-      (user?.isSuperAdmin || activeSpace.role === 'admin'),
+      (user?.isSuperAdmin || activeSpace.role === 'admin' || activeSpace.role === 'editor'),
   );
 
   useEffect(() => {

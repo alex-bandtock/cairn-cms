@@ -8,6 +8,7 @@ export const BLUEPRINT_IDS = [
   'fundraising_appeal',
   'support_service',
   'policy_document',
+  'page',
 ] as const;
 
 export type BlueprintId = (typeof BLUEPRINT_IDS)[number];
@@ -20,6 +21,7 @@ export const BLUEPRINT_INSTALL_ORDER: readonly BlueprintId[] = [
   'news_story',
   'fundraising_appeal',
   'policy_document',
+  'page',
 ] as const;
 
 export interface CharityBlueprint {
@@ -885,6 +887,65 @@ export const UK_CHARITY_BLUEPRINTS: readonly CharityBlueprint[] = [
         localized: false,
         unique: false,
         helpText: 'e.g. 2025–2026',
+      },
+    ],
+  },
+  {
+    id: 'page',
+    apiId: 'page',
+    name: 'Custom Website Page',
+    description:
+      'Accessible block-built website page managed in Kist Sites (including optional homepage override at slug "home").',
+    icon: 'file-text',
+    isSingleton: false,
+    displayField: 'title',
+    dependsOn: [],
+    fields: [
+      {
+        id: 'title',
+        name: 'Page Title',
+        type: 'short_text',
+        required: true,
+        localized: true,
+        unique: false,
+      },
+      {
+        id: 'slug',
+        name: 'URL Slug',
+        type: 'slug',
+        required: true,
+        localized: false,
+        unique: true,
+        validations: { sourceField: 'title' },
+        helpText: 'Use "home" to override the default charity homepage at /.',
+      },
+      {
+        id: 'summary',
+        name: 'Page Summary',
+        type: 'long_text',
+        required: false,
+        localized: true,
+        unique: false,
+        helpText: 'Shown as the meta description and page summary.',
+      },
+      {
+        id: 'sections',
+        name: 'Page Sections',
+        type: 'json',
+        required: true,
+        localized: true,
+        unique: false,
+        defaultValue: [],
+        helpText: 'Ordered list of accessible Kist Sites page builder blocks.',
+      },
+      {
+        id: 'showInNav',
+        name: 'Show in Navigation',
+        type: 'boolean',
+        required: false,
+        localized: false,
+        unique: false,
+        defaultValue: false,
       },
     ],
   },

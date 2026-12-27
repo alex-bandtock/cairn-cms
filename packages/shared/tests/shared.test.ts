@@ -79,9 +79,9 @@ describe('@kist-cms/shared', () => {
     expect(doc.type).toBe('doc');
   });
 
-  it('validates all 7 UK charity blueprints and resolves dependency order', () => {
-    expect(BLUEPRINT_IDS).toHaveLength(7);
-    expect(UK_CHARITY_BLUEPRINTS).toHaveLength(7);
+  it('validates all 8 UK charity blueprints and resolves dependency order', () => {
+    expect(BLUEPRINT_IDS).toHaveLength(8);
+    expect(UK_CHARITY_BLUEPRINTS).toHaveLength(8);
 
     // Validate every blueprint schema against contentTypeInputSchema
     for (const bp of UK_CHARITY_BLUEPRINTS) {

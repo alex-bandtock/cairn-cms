@@ -7,7 +7,7 @@ import {
   type EffectiveRole,
 } from '@kist-cms/shared';
 import type { KistDb } from '../db/index.js';
-import { spaceMembers, spaces, type SpaceRow } from '../db/schema.js';
+import { spaceMembers, spaces, users, type SpaceRow } from '../db/schema.js';
 import type { Env } from '../config/env.js';
 import type { AppEnv } from '../types.js';
 import {
@@ -15,6 +15,10 @@ import {
   setSessionCookie,
   validateSession,
 } from './session.js';
+import {
+  KIST_SITES_ACTOR_HEADER,
+  verifyKistSitesActorHeader,
+} from './sites-handoff.js';
 import { AppError } from '../errors.js';
 
 export const UUID_REGEX =
@@ -38,18 +42,54 @@ export function requireMultiTenant(env: Env): MiddlewareHandler<AppEnv> {
 export function requireAuth(db: KistDb, env: Env): MiddlewareHandler<AppEnv> {
   return async (c, next) => {
     const rawToken = getSessionCookie(c);
-    const validated = await validateSession(db, rawToken);
-    if (!validated) {
-      throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+    if (rawToken) {
+      const validated = await validateSession(db, rawToken);
+      if (!validated) {
+        throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
+      }
+
+      if (validated.refreshed) {
+        setSessionCookie(c, rawToken, env);
+      }
+
+      c.set('user', validated.user);
+      c.set('sessionId', validated.sessionId);
+      c.set('authMethod', 'session');
+      await next();
+      return;
     }
 
-    if (validated.refreshed && rawToken) {
-      setSessionCookie(c, rawToken, env);
+    // Delegated server-to-server authentication from Kist Sites Editor
+    const actorHeader = c.req.header(KIST_SITES_ACTOR_HEADER);
+    if (actorHeader && env.KIST_SITES_SSO_SECRET) {
+      const spaceParam = c.req.param('space');
+      const actor = verifyKistSitesActorHeader(
+        actorHeader,
+        env.KIST_SITES_SSO_SECRET,
+        spaceParam,
+      );
+      if (!actor) {
+        throw new AppError(401, 'UNAUTHENTICATED', 'Invalid or expired delegated actor token');
+      }
+      if (!UUID_REGEX.test(actor.userId)) {
+        throw new AppError(401, 'UNAUTHENTICATED', 'Invalid delegated actor user ID');
+      }
+      const rows = await db
+        .select()
+        .from(users)
+        .where(eq(users.id, actor.userId))
+        .limit(1);
+      const user = rows[0];
+      if (!user) {
+        throw new AppError(401, 'UNAUTHENTICATED', 'Delegated actor user not found');
+      }
+      c.set('user', user);
+      c.set('authMethod', 'sites_actor');
+      await next();
+      return;
     }
 
-    c.set('user', validated.user);
-    c.set('sessionId', validated.sessionId);
-    await next();
+    throw new AppError(401, 'UNAUTHENTICATED', 'Authentication required');
   };
 }
 

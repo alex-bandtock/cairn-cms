@@ -139,14 +139,19 @@ describe('AppShell Website & Theme SSO button', () => {
     expect(within(sidebar).queryByRole('button', { name: /Website & Theme/i })).toBeNull();
   });
 
-  it('hides Website & Theme button for editor and reviewer roles', () => {
-    for (const role of ['editor', 'reviewer'] as const) {
-      setupAuth({ kistSitesEnabled: true, role, isSuperAdmin: false });
-      const { unmount } = renderShell();
-      const sidebar = screen.getByLabelText('Studio sidebar');
-      expect(within(sidebar).queryByRole('button', { name: /Website & Theme/i })).toBeNull();
-      unmount();
-    }
+  it('shows Website & Theme button when kistSitesEnabled is true and space is hosted in Kist Sites for editor', async () => {
+    setupAuth({ kistSitesEnabled: true, role: 'editor', isSuperAdmin: false });
+    renderShell();
+
+    const sidebar = screen.getByLabelText('Studio sidebar');
+    expect(await within(sidebar).findByRole('button', { name: /Website & Theme/i })).toBeTruthy();
+  });
+
+  it('hides Website & Theme button for reviewer role', () => {
+    setupAuth({ kistSitesEnabled: true, role: 'reviewer', isSuperAdmin: false });
+    renderShell();
+    const sidebar = screen.getByLabelText('Studio sidebar');
+    expect(within(sidebar).queryByRole('button', { name: /Website & Theme/i })).toBeNull();
   });
 
   it('hides Website & Theme button when kistSitesEnabled is false or omitted', () => {

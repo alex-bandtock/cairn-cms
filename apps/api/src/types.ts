@@ -27,6 +27,7 @@ export interface UserSpaceDTO {
 export interface AppVariables {
   user?: UserRow;
   sessionId?: string;
+  authMethod?: 'session' | 'sites_actor';
   space?: SpaceRow;
   spaceRole?: EffectiveRole;
 }

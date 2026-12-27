@@ -13,8 +13,97 @@ import { AppError } from '../errors.js';
 import { noNulBytes } from '../utils/request-validation.js';
 
 export const KIST_SITES_HANDOFF_TTL_SECONDS = 60;
+export const KIST_SITES_ACTOR_HEADER = 'x-kist-sites-actor';
+export const KIST_SITES_ACTOR_TTL_SECONDS = 30;
 
-export type KistSitesHandoffRole = 'admin' | 'super_admin';
+export type KistSitesHandoffRole = 'editor' | 'admin' | 'super_admin';
+
+export interface KistSitesActorPayload {
+  userId: string;
+  email: string;
+  spaceSlug: string;
+  role: KistSitesHandoffRole;
+  iat: number;
+  exp: number;
+}
+
+export function signKistSitesActorHeader(
+  payload: KistSitesActorPayload,
+  secret: string,
+): string {
+  const encodedPayload = Buffer.from(JSON.stringify(payload), 'utf8').toString(
+    'base64url',
+  );
+  const signature = crypto
+    .createHmac('sha256', secret)
+    .update(encodedPayload, 'utf8')
+    .digest('base64url');
+  return `${encodedPayload}.${signature}`;
+}
+
+export function verifyKistSitesActorHeader(
+  headerValue: string | undefined | null,
+  secret: string,
+  expectedSpaceParam?: string | null,
+  nowSec = Math.floor(Date.now() / 1000),
+): KistSitesActorPayload | null {
+  if (!headerValue || typeof headerValue !== 'string') return null;
+  const trimmed = headerValue.trim();
+  const dot = trimmed.indexOf('.');
+  if (dot <= 0 || dot === trimmed.length - 1) return null;
+
+  const encoded = trimmed.slice(0, dot);
+  const providedSig = trimmed.slice(dot + 1);
+  const expectedSig = crypto
+    .createHmac('sha256', secret)
+    .update(encoded, 'utf8')
+    .digest('base64url');
+
+  const a = Buffer.from(providedSig, 'utf8');
+  const b = Buffer.from(expectedSig, 'utf8');
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return null;
+  }
+
+  let parsed: Partial<KistSitesActorPayload>;
+  try {
+    parsed = JSON.parse(
+      Buffer.from(encoded, 'base64url').toString('utf8'),
+    ) as Partial<KistSitesActorPayload>;
+  } catch {
+    return null;
+  }
+
+  if (
+    typeof parsed.userId !== 'string' ||
+    !parsed.userId.trim() ||
+    typeof parsed.email !== 'string' ||
+    !parsed.email.trim() ||
+    typeof parsed.spaceSlug !== 'string' ||
+    !parsed.spaceSlug.trim() ||
+    (parsed.role !== 'editor' &&
+      parsed.role !== 'admin' &&
+      parsed.role !== 'super_admin') ||
+    typeof parsed.iat !== 'number' ||
+    typeof parsed.exp !== 'number'
+  ) {
+    return null;
+  }
+
+  if (!Number.isFinite(parsed.iat) || !Number.isFinite(parsed.exp)) {
+    return null;
+  }
+  if (parsed.exp <= nowSec) return null;
+  if (parsed.exp - parsed.iat <= 0 || parsed.exp - parsed.iat > 60) return null;
+  // Reject tokens minted too far in the future (clock skew tolerance 10s)
+  if (parsed.iat > nowSec + 10) return null;
+
+  if (expectedSpaceParam && parsed.spaceSlug !== expectedSpaceParam) {
+    return null;
+  }
+
+  return parsed as KistSitesActorPayload;
+}
 
 export interface KistSitesHandoffPayload {
   userId: string;
@@ -151,11 +240,11 @@ export async function handleSitesHandoff(
         .limit(1);
 
       const membership = memberships[0];
-      if (!membership || membership.role !== 'admin') {
+      if (!membership || (membership.role !== 'admin' && membership.role !== 'editor')) {
         throw new AppError(
           403,
           'FORBIDDEN',
-          'Only space administrators can access Kist Sites',
+          'Only space administrators and editors can access Kist Sites',
         );
       }
 
@@ -166,7 +255,7 @@ export async function handleSitesHandoff(
           'This space is currently suspended or archived',
         );
       }
-      role = 'admin';
+      role = membership.role;
     }
 
     targetSpace = { id: space.id, slug: space.slug };
@@ -180,19 +269,19 @@ export async function handleSitesHandoff(
       );
     }
 
-    const adminSpaces = userSpaces.filter(
-      (s) => user.isSuperAdmin || s.role === 'admin',
+    const eligibleSpaces = userSpaces.filter(
+      (s) => user.isSuperAdmin || s.role === 'admin' || s.role === 'editor',
     );
-    if (adminSpaces.length === 0) {
+    if (eligibleSpaces.length === 0) {
       throw new AppError(
         403,
         'FORBIDDEN',
-        'Only space administrators can access Kist Sites',
+        'Only space administrators and editors can access Kist Sites',
       );
     }
 
-    const activeAdminSpaces = adminSpaces.filter((s) => s.status === 'active');
-    if (!user.isSuperAdmin && activeAdminSpaces.length === 0) {
+    const activeEligibleSpaces = eligibleSpaces.filter((s) => s.status === 'active');
+    if (!user.isSuperAdmin && activeEligibleSpaces.length === 0) {
       throw new AppError(
         403,
         'SPACE_SUSPENDED',
@@ -201,13 +290,17 @@ export async function handleSitesHandoff(
     }
 
     const candidateSpaces =
-      activeAdminSpaces.length > 0 ? activeAdminSpaces : adminSpaces;
+      activeEligibleSpaces.length > 0 ? activeEligibleSpaces : eligibleSpaces;
     const preferred =
       candidateSpaces.find((s) => s.slug === env.DEFAULT_SPACE_SLUG) ??
       candidateSpaces[0]!;
 
     targetSpace = { id: preferred.id, slug: preferred.slug };
-    role = user.isSuperAdmin ? 'super_admin' : 'admin';
+    role = user.isSuperAdmin
+      ? 'super_admin'
+      : preferred.role === 'admin'
+        ? 'admin'
+        : 'editor';
   }
 
   const payload = createKistSitesHandoffPayload({
@@ -277,7 +370,7 @@ export async function handleSitesStatus(
       )
       .limit(1);
     const membership = memberships[0];
-    if (!membership || membership.role !== 'admin') {
+    if (!membership || (membership.role !== 'admin' && membership.role !== 'editor')) {
       return c.json({ enabled: true, hosted: false, siteUrl: null });
     }
   }
