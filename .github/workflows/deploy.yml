@@ -1,0 +1,89 @@
+name: Deploy to Cloud Run (kistcms.uk)
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: deploy-production
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+  id-token: write
+
+env:
+  GCP_PROJECT_ID: cairn-519016
+  GCP_REGION: europe-west2
+  AR_REPOSITORY: cairn-cms
+  IMAGE_NAME: kist-cms
+  CLOUD_RUN_SERVICE: cairn-cms
+  APP_URL: https://kistcms.uk
+  WIF_PROVIDER: projects/390622560358/locations/global/workloadIdentityPools/github-actions/providers/github
+  WIF_SERVICE_ACCOUNT: github-deployer@cairn-519016.iam.gserviceaccount.com
+
+jobs:
+  deploy:
+    name: Build & Deploy Multi-Tenant Kist CMS
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Authenticate to Google Cloud (WIF)
+        uses: google-github-actions/auth@v2
+        with:
+          workload_identity_provider: ${{ env.WIF_PROVIDER }}
+          service_account: ${{ env.WIF_SERVICE_ACCOUNT }}
+
+      - name: Set up Cloud SDK
+        uses: google-github-actions/setup-gcloud@v2
+
+      - name: Configure Docker for Artifact Registry
+        run: gcloud auth configure-docker "${GCP_REGION}-docker.pkg.dev" --quiet
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Build and push production container image
+        id: build
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          push: true
+          tags: |
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.GCP_REGION }}-docker.pkg.dev/${{ env.GCP_PROJECT_ID }}/${{ env.AR_REPOSITORY }}/${{ env.IMAGE_NAME }}:latest
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      - name: Deploy revision to Cloud Run (multi-tenant)
+        run: |
+          CLOUDSDK_CORE_INTERACTIVE_UX_STYLE=OFF gcloud run deploy "${CLOUD_RUN_SERVICE}" \
+            --project="${GCP_PROJECT_ID}" \
+            --region="${GCP_REGION}" \
+            --image="${GCP_REGION}-docker.pkg.dev/${GCP_PROJECT_ID}/${AR_REPOSITORY}/${IMAGE_NAME}@${{ steps.build.outputs.digest }}" \
+            --update-env-vars="KIST_MODE=multi-tenant,APP_URL=${APP_URL}" \
+            --quiet
+
+      - name: Verify live deployment behind kistcms.uk
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 12); do
+            if HEALTH="$(curl -sf "${APP_URL}/healthz")"; then
+              echo "Health response: ${HEALTH}"
+              echo "${HEALTH}" | jq -e '.status == "ok" and .mode == "multi-tenant"'
+              READY="$(curl -sf "${APP_URL}/readyz")"
+              echo "Ready response: ${READY}"
+              echo "${READY}" | jq -e '.status == "ready" and .db == "ok"'
+              exit 0
+            fi
+            echo "Attempt ${attempt}/12 failed, retrying in 5s..."
+            sleep 5
+          done
+          echo "ERROR: ${APP_URL} did not become healthy in time" >&2
+          exit 1
