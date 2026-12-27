@@ -32,9 +32,12 @@ import { csrfProtection } from '../auth/csrf.js';
 import { generateSecureToken, sha256Hex } from '../auth/session.js';
 import { getCurrentYearMonth } from './quotas.js';
 import {
+  deprovisionKistSiteForSpace,
   provisionKistSiteForSpace,
+  type DeprovisionKistSiteFn,
   type ProvisionKistSiteFn,
 } from './sites-provision.js';
+import type { StorageAdapter } from '../media/storage/types.js';
 import { AppError, parseJsonBody } from '../errors.js';
 import {
   assertNoNulBytesInQuery,
@@ -166,13 +169,17 @@ export function createSuperAdminRoutes(deps: {
   db: KistDb;
   env: Env;
   email: EmailTransport;
+  storage?: StorageAdapter;
   provisionKistSite?: ProvisionKistSiteFn;
+  deprovisionKistSite?: DeprovisionKistSiteFn;
 }) {
   const {
     db,
     env,
     email,
+    storage,
     provisionKistSite = provisionKistSiteForSpace,
+    deprovisionKistSite = deprovisionKistSiteForSpace,
   } = deps;
   const app = new Hono<AppEnv>();
 
@@ -491,6 +498,99 @@ export function createSuperAdminRoutes(deps: {
     });
 
     return c.json({ space: updated });
+  });
+
+  // DELETE /api/admin/super/spaces/:spaceId
+  app.delete('/spaces/:spaceId', async (c) => {
+    const actor = c.get('user')!;
+    const spaceId = c.req.param('spaceId');
+    if (!UUID_REGEX.test(spaceId)) {
+      throw new AppError(404, 'SPACE_NOT_FOUND', 'Space not found');
+    }
+
+    const deleted = await db.transaction(async (tx) => {
+      const existingRows = await tx
+        .select()
+        .from(spaces)
+        .where(eq(spaces.id, spaceId))
+        .limit(1);
+      const existing = existingRows[0];
+      if (!existing) {
+        throw new AppError(404, 'SPACE_NOT_FOUND', 'Space not found');
+      }
+
+      const assetRows = await tx
+        .select({ storageKey: assets.storageKey })
+        .from(assets)
+        .where(eq(assets.spaceId, spaceId));
+
+      const deletedRows = await tx
+        .delete(spaces)
+        .where(eq(spaces.id, spaceId))
+        .returning();
+      const deletedSpace = deletedRows[0];
+      if (!deletedSpace) {
+        throw new AppError(404, 'SPACE_NOT_FOUND', 'Space not found');
+      }
+
+      await tx.insert(auditLogs).values({
+        spaceId: null,
+        actorUserId: actor.id,
+        action: 'super.space.deleted',
+        targetType: 'space',
+        targetId: deletedSpace.id,
+        metadata: {
+          slug: deletedSpace.slug,
+          name: deletedSpace.name,
+          deletedAssetCount: assetRows.length,
+        },
+      });
+
+      return {
+        space: deletedSpace,
+        assetStorageKeys: assetRows.map((row) => row.storageKey),
+      };
+    });
+
+    // Best-effort cleanup of stored media blobs after transaction commit
+    if (storage && deleted.assetStorageKeys.length > 0) {
+      const BATCH_SIZE = 10;
+      for (let i = 0; i < deleted.assetStorageKeys.length; i += BATCH_SIZE) {
+        const batch = deleted.assetStorageKeys.slice(i, i + BATCH_SIZE);
+        await Promise.all(
+          batch.map((storageKey) =>
+            storage.delete(storageKey).catch((err) => {
+              console.warn(
+                `[kist:media] Failed to delete storage blob ${storageKey} during space deletion:`,
+                err,
+              );
+            }),
+          ),
+        );
+      }
+    }
+
+    // Best-effort deprovisioning of any hosted Kist Site
+    const siteDeprovision = await deprovisionKistSite({
+      env,
+      space: deleted.space,
+    }).catch((err) => {
+      console.error(
+        '[kist:sites] Unexpected error deprovisioning Kist Site:',
+        err,
+      );
+      return {
+        deprovisioned: false,
+        error: err instanceof Error ? err.message : String(err),
+      };
+    });
+
+    return c.json({
+      deleted: true,
+      id: deleted.space.id,
+      slug: deleted.space.slug,
+      kistSiteDeprovisioned: siteDeprovision.deprovisioned,
+    });
   });
 
   // GET /api/admin/super/space-requests

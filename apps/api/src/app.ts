@@ -38,7 +38,10 @@ import {
   createPublicSpaceRequestRoutes,
 } from './routes/public.js';
 import { createSuperAdminRoutes } from './tenancy/super-routes.js';
-import type { ProvisionKistSiteFn } from './tenancy/sites-provision.js';
+import type {
+  DeprovisionKistSiteFn,
+  ProvisionKistSiteFn,
+} from './tenancy/sites-provision.js';
 import { createSpaceAdminRoutes } from './tenancy/space-routes.js';
 import { createAssetAdminRoutes } from './media/asset-routes.js';
 import { createMediaRoutes } from './routes/media.js';
@@ -69,6 +72,7 @@ export interface AppDependencies {
   webhookDnsLookup?: DnsLookupFn;
   webhookTimeoutMs?: number;
   provisionKistSite?: ProvisionKistSiteFn;
+  deprovisionKistSite?: DeprovisionKistSiteFn;
   version?: string;
 }
 
@@ -335,7 +339,9 @@ export function createApp(deps: AppDependencies) {
       db,
       env,
       email,
+      storage,
       provisionKistSite: deps.provisionKistSite,
+      deprovisionKistSite: deps.deprovisionKistSite,
     }),
   );
 

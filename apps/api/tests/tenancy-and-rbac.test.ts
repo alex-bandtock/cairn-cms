@@ -6,7 +6,14 @@ import {
   checkEntryQuota,
   checkStorageQuota,
 } from '../src/tenancy/quotas.js';
-import { contentTypes, entries, spaceMembers, spaces } from '../src/db/schema.js';
+import {
+  assets,
+  auditLogs,
+  contentTypes,
+  entries,
+  spaceMembers,
+  spaces,
+} from '../src/db/schema.js';
 import {
   createTestContext,
   resetDatabase,
@@ -549,5 +556,145 @@ describe('BE-03..BE-06 & BE-10: Hybrid Tenancy, Onboarding, Invites, Quotas & RB
         and(eq(spaceMembers.spaceId, spaceId), eq(spaceMembers.role, 'admin')),
       );
     expect(remainingAdminsAfterDelete[0]!.count).toBe(1);
+  });
+
+  it('allows super-admin to permanently delete a space, cascades DB rows, cleans up storage blobs, and frees the slug', async () => {
+    ctx = await createTestContext({
+      envOverrides: {
+        KIST_MODE: 'multi-tenant',
+        SUPER_ADMIN_EMAIL: 'super@kistcms.org.uk',
+        SUPER_ADMIN_PASSWORD: 'SuperPassword2026!',
+        SUPER_ADMIN_NAME: 'Platform Super Admin',
+      },
+    });
+    await resetDatabase(ctx.pool);
+    await ensureBootstrap(ctx.db, ctx.env);
+
+    const superClient = ctx.createClient();
+    const login = await superClient.json('/api/auth/login', {
+      method: 'POST',
+      json: {
+        email: 'super@kistcms.org.uk',
+        password: 'SuperPassword2026!',
+      },
+    });
+    expect(login.status).toBe(200);
+
+    // Provision a space with an initial admin invite
+    const created = await superClient.json('/api/admin/super/spaces', {
+      method: 'POST',
+      json: {
+        name: 'Disposable Charity Space',
+        slug: 'disposable-charity',
+        regulator: 'oscr',
+        charityNumber: 'SC058888',
+        initialAdminEmail: 'admin@disposable.org.uk',
+      },
+    });
+    expect(created.status).toBe(201);
+    const spaceId = created.data.space.id as string;
+
+    // Accept invite as space admin and verify non-super-admin cannot delete the space
+    const spaceAdmin = ctx.createClient();
+    const accept = await spaceAdmin.json(
+      `/api/invites/${created.data.invite.token}/accept`,
+      {
+        method: 'POST',
+        json: {
+          name: 'Space Admin',
+          email: 'admin@disposable.org.uk',
+          password: 'SpaceAdminPassword2026!',
+        },
+      },
+    );
+    expect(accept.status).toBe(200);
+
+    const forbiddenDelete = await spaceAdmin.json(
+      `/api/admin/super/spaces/${spaceId}`,
+      { method: 'DELETE' },
+    );
+    expect(forbiddenDelete.status).toBe(403);
+
+    // Seed content type, entry, and asset + storage blob inside the space
+    const [ct] = await ctx.db
+      .insert(contentTypes)
+      .values({ spaceId, apiId: 'notice', name: 'Notice', fields: [] })
+      .returning();
+    await ctx.db.insert(entries).values({
+      spaceId,
+      contentTypeId: ct!.id,
+      status: 'draft',
+      fields: {},
+    });
+    const storageKey = `spaces/${spaceId}/test-blob.txt`;
+    await ctx.storage.put(storageKey, Buffer.from('hello'), 'text/plain');
+    await ctx.db.insert(assets).values({
+      spaceId,
+      storageKey,
+      storageDriver: ctx.storage.driver,
+      filename: 'test-blob.txt',
+      mimeType: 'text/plain',
+      sizeBytes: 5,
+    });
+    expect(await ctx.storage.exists(storageKey)).toBe(true);
+
+    // Super-admin deletes the space permanently
+    const del = await superClient.json(`/api/admin/super/spaces/${spaceId}`, {
+      method: 'DELETE',
+    });
+    expect(del.status).toBe(200);
+    expect(del.data).toMatchObject({
+      deleted: true,
+      id: spaceId,
+      slug: 'disposable-charity',
+    });
+
+    // DB rows cascaded and storage blob removed
+    expect(
+      await ctx.db.select().from(spaces).where(eq(spaces.id, spaceId)),
+    ).toHaveLength(0);
+    expect(
+      await ctx.db.select().from(contentTypes).where(eq(contentTypes.spaceId, spaceId)),
+    ).toHaveLength(0);
+    expect(
+      await ctx.db.select().from(entries).where(eq(entries.spaceId, spaceId)),
+    ).toHaveLength(0);
+    expect(
+      await ctx.db.select().from(assets).where(eq(assets.spaceId, spaceId)),
+    ).toHaveLength(0);
+    expect(
+      await ctx.db.select().from(spaceMembers).where(eq(spaceMembers.spaceId, spaceId)),
+    ).toHaveLength(0);
+    expect(await ctx.storage.exists(storageKey)).toBe(false);
+
+    // Audit log recorded with spaceId = null
+    const delLogs = await ctx.db
+      .select()
+      .from(auditLogs)
+      .where(
+        and(
+          eq(auditLogs.action, 'super.space.deleted'),
+          eq(auditLogs.targetId, spaceId),
+        ),
+      );
+    expect(delLogs).toHaveLength(1);
+    expect(delLogs[0]!.spaceId).toBeNull();
+
+    // Deleting again returns 404
+    const delAgain = await superClient.json(
+      `/api/admin/super/spaces/${spaceId}`,
+      { method: 'DELETE' },
+    );
+    expect(delAgain.status).toBe(404);
+
+    // Slug is now free to reuse
+    const recreated = await superClient.json('/api/admin/super/spaces', {
+      method: 'POST',
+      json: {
+        name: 'Recreated Charity Space',
+        slug: 'disposable-charity',
+      },
+    });
+    expect(recreated.status).toBe(201);
   });
 });

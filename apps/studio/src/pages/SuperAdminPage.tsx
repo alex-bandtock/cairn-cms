@@ -10,7 +10,7 @@ import {
 import { AppShell } from '../components/AppShell';
 import { DataTable, type DataTableColumn } from '../components/DataTable';
 import { FieldWrapper } from '../components/FieldWrapper';
-import { IconCheck, IconCopy, IconExternal, IconPlus } from '../components/Icons';
+import { IconCheck, IconCopy, IconExternal, IconPlus, IconTrash } from '../components/Icons';
 import { useLiveAnnouncer } from '../components/LiveAnnouncer';
 import { ModalDialog } from '../components/ModalDialog';
 import { StatusPill } from '../components/StatusPill';
@@ -72,6 +72,12 @@ export function SuperAdminPage() {
   const [mgmtMaxApi, setMgmtMaxApi] = useState('100000');
   const [mgmtBusy, setMgmtBusy] = useState(false);
   const [mgmtError, setMgmtError] = useState<string | null>(null);
+
+  // Delete Space modal
+  const [deletingSpace, setDeletingSpace] = useState<SuperSpaceRowDTO | null>(null);
+  const [deleteConfirmSlug, setDeleteConfirmSlug] = useState('');
+  const [deleteBusy, setDeleteBusy] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
 
   // Revealed invite dialog
   const [revealedInvite, setRevealedInvite] = useState<{
@@ -274,6 +280,34 @@ export function SuperAdminPage() {
     }
   };
 
+  const openDeleteSpace = (sp: SuperSpaceRowDTO) => {
+    setDeletingSpace(sp);
+    setDeleteConfirmSlug('');
+    setDeleteError(null);
+  };
+
+  const handleDeleteSpaceSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!deletingSpace || deleteConfirmSlug.trim() !== deletingSpace.slug) return;
+    const target = deletingSpace;
+    setDeleteBusy(true);
+    setDeleteError(null);
+    try {
+      await apiFetch(`/api/admin/super/spaces/${encodeURIComponent(target.id)}`, {
+        method: 'DELETE',
+      });
+      setDeletingSpace(null);
+      setDeleteConfirmSlug('');
+      announce(`Deleted space ${target.name}`);
+      await refresh();
+      await loadAll();
+    } catch (err) {
+      setDeleteError(err instanceof StudioApiError ? err.message : 'Unable to delete space.');
+    } finally {
+      setDeleteBusy(false);
+    }
+  };
+
   const copyText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -367,6 +401,15 @@ export function SuperAdminPage() {
             onClick={() => openManageSpace(sp)}
           >
             Manage
+          </button>
+          <button
+            type="button"
+            className="btn btn-danger-outline btn-sm"
+            onClick={() => openDeleteSpace(sp)}
+            aria-label={`Delete ${sp.name}`}
+          >
+            <IconTrash size={14} />
+            <span>Delete</span>
           </button>
         </div>
       ),
@@ -991,6 +1034,87 @@ export function SuperAdminPage() {
             </button>
           </div>
         </form>
+      </ModalDialog>
+
+      {/* Delete Space Confirmation Dialog */}
+      <ModalDialog
+        open={deletingSpace !== null}
+        onClose={() => {
+          if (!deleteBusy) {
+            setDeletingSpace(null);
+            setDeleteConfirmSlug('');
+            setDeleteError(null);
+          }
+        }}
+        closedBy={deleteBusy ? 'none' : 'any'}
+        title={`Delete ${deletingSpace?.name ?? ''}`}
+        description="Permanently remove this charity space and all associated data."
+        size="md"
+      >
+        {deletingSpace ? (
+          <form onSubmit={(e) => void handleDeleteSpaceSubmit(e)} className="stack">
+            <div className="banner banner-danger" role="note">
+              <div className="banner-content">
+                <strong>This action cannot be undone.</strong> Deleting{' '}
+                <strong>{deletingSpace.name}</strong> (<code>{deletingSpace.slug}</code>) will
+                permanently delete all content types,{' '}
+                {deletingSpace.entryCount.toLocaleString('en-GB')}{' '}
+                {deletingSpace.entryCount === 1 ? 'entry' : 'entries'}, revisions,{' '}
+                {deletingSpace.assetCount.toLocaleString('en-GB')}{' '}
+                {deletingSpace.assetCount === 1 ? 'media asset' : 'media assets'}, members,
+                invitations, API keys, webhooks, and any hosted Kist Site.
+              </div>
+            </div>
+            {deleteError ? (
+              <div className="banner banner-danger" role="alert">
+                <div className="banner-content">{deleteError}</div>
+              </div>
+            ) : null}
+            <FieldWrapper
+              id={`${idPrefix}-del-slug`}
+              label={`Type "${deletingSpace.slug}" to confirm`}
+              required
+            >
+              {(props) => (
+                <input
+                  {...props}
+                  type="text"
+                  className="field-control mono"
+                  autoComplete="off"
+                  placeholder={deletingSpace.slug}
+                  required
+                  value={deleteConfirmSlug}
+                  onChange={(e) => {
+                    props.onChange(e);
+                    setDeleteConfirmSlug(e.target.value);
+                  }}
+                />
+              )}
+            </FieldWrapper>
+            <div className="row" style={{ justifyContent: 'flex-end' }}>
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={deleteBusy}
+                onClick={() => {
+                  setDeletingSpace(null);
+                  setDeleteConfirmSlug('');
+                  setDeleteError(null);
+                }}
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-danger"
+                disabled={deleteBusy || deleteConfirmSlug.trim() !== deletingSpace.slug}
+                aria-busy={deleteBusy ? 'true' : undefined}
+              >
+                {deleteBusy ? 'Deleting…' : 'Delete Space Permanently'}
+              </button>
+            </div>
+          </form>
+        ) : null}
       </ModalDialog>
 
       {/* Provisioned Space Invite Reveal Dialog */}

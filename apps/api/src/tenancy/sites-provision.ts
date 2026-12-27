@@ -145,3 +145,85 @@ export async function provisionKistSiteForSpace(
     };
   }
 }
+
+export interface DeprovisionKistSiteResult {
+  deprovisioned: boolean;
+  skipped?: boolean;
+  notHosted?: boolean;
+  status?: number;
+  error?: string;
+}
+
+export interface DeprovisionKistSiteParams {
+  env: Env;
+  space: Pick<SpaceRow, 'id' | 'slug'>;
+  fetchImpl?: typeof fetch;
+  timeoutMs?: number;
+}
+
+export type DeprovisionKistSiteFn = (
+  params: Pick<DeprovisionKistSiteParams, 'env' | 'space'>,
+) => Promise<DeprovisionKistSiteResult>;
+
+export async function deprovisionKistSiteForSpace(
+  params: DeprovisionKistSiteParams,
+): Promise<DeprovisionKistSiteResult> {
+  const {
+    env,
+    space,
+    fetchImpl = globalThis.fetch,
+    timeoutMs = DEFAULT_PROVISION_TIMEOUT_MS,
+  } = params;
+
+  if (!env.KIST_SITES_URL || !env.KIST_SITES_PROVISION_SECRET) {
+    return { deprovisioned: false, skipped: true };
+  }
+
+  try {
+    const response = await fetchImpl(
+      `${env.KIST_SITES_URL}/api/v1/provision/${encodeURIComponent(space.slug)}`,
+      {
+        method: 'DELETE',
+        headers: {
+          Authorization: `Bearer ${env.KIST_SITES_PROVISION_SECRET}`,
+        },
+        signal: AbortSignal.timeout(timeoutMs),
+      },
+    );
+
+    if (response.status === 404) {
+      return {
+        deprovisioned: false,
+        notHosted: true,
+        status: 404,
+      };
+    }
+
+    if (!response.ok) {
+      const errText = await response.text().catch(() => '');
+      console.error(
+        `[kist:sites] Deprovisioning request failed for space "${space.slug}" (HTTP ${response.status}):`,
+        errText.slice(0, 500),
+      );
+      return {
+        deprovisioned: false,
+        status: response.status,
+        error: `HTTP ${response.status}`,
+      };
+    }
+
+    return {
+      deprovisioned: true,
+      status: response.status,
+    };
+  } catch (err) {
+    console.error(
+      `[kist:sites] Failed deprovisioning Kist Site for space "${space.slug}":`,
+      err,
+    );
+    return {
+      deprovisioned: false,
+      error: err instanceof Error ? err.message : String(err),
+    };
+  }
+}
